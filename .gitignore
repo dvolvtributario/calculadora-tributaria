@@ -25,3 +25,7 @@ replay_pid*
 
 # Build
 .mirror-manifest
+
+# Personalizacao empresa: artefatos gerados
+target/
+calculadora/db/*.db

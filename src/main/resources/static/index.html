@@ -1,0 +1,423 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Calculadora IBS/CBS - Simples Nacional</title>
+<style>
+  :root {
+    --bg: #f4f6f9; --card: #ffffff; --text: #1d2733; --muted: #5d6b7a; --line: #dbe1e8;
+    --accent: #1f5fae; --accent-text: #ffffff; --ok: #1e7a46; --ok-bg: #e5f4eb;
+    --warn: #8a5a00; --warn-bg: #fdf3dc; --err: #b3261e; --err-bg: #fbe9e7;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #12161b; --card: #1b2128; --text: #e6ebf0; --muted: #9aa7b4; --line: #2e3742;
+      --accent: #5b9be6; --accent-text: #0b1420; --ok: #6fd39a; --ok-bg: #173325;
+      --warn: #f0c060; --warn-bg: #3a2f12; --err: #ff8a80; --err-bg: #3b1a18;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 15px/1.45 "Segoe UI", system-ui, -apple-system, sans-serif; }
+  header { padding: 20px 16px 8px; max-width: 1180px; margin: 0 auto; }
+  header h1 { margin: 0; font-size: 22px; }
+  header p { margin: 4px 0 0; color: var(--muted); }
+  main { max-width: 1180px; margin: 0 auto; padding: 8px 16px 40px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px;
+          padding: 16px; margin-top: 16px; }
+  .card h2 { margin: 0 0 12px; font-size: 16px; }
+  .grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+  label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 4px; }
+  input, select { width: 100%; padding: 8px 10px; font: inherit; color: var(--text);
+                  background: var(--bg); border: 1px solid var(--line); border-radius: 6px; }
+  input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+  .hint { font-size: 12px; color: var(--muted); margin-top: 3px; }
+  .item { border: 1px solid var(--line); border-radius: 8px; padding: 12px; margin-bottom: 12px; }
+  .item-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+  .item-head strong { font-size: 14px; }
+  .item .grid { grid-template-columns: 2fr 2fr 1fr 1fr 1fr 1fr; }
+  @media (max-width: 900px) { .item .grid { grid-template-columns: 1fr 1fr; } }
+  @media (max-width: 520px) { .item .grid { grid-template-columns: 1fr; } }
+  button { font: inherit; border-radius: 6px; padding: 8px 14px; cursor: pointer;
+           border: 1px solid var(--line); background: var(--card); color: var(--text); }
+  button.primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent);
+                   font-weight: 600; padding: 10px 22px; }
+  button.link { border: 0; background: none; color: var(--err); padding: 2px 6px; }
+  button:disabled { opacity: .6; cursor: wait; }
+  .actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 4px; }
+  .msg { padding: 10px 12px; border-radius: 6px; margin-top: 12px; }
+  .msg.err { background: var(--err-bg); color: var(--err); }
+  .msg.warn { background: var(--warn-bg); color: var(--warn); }
+  .msg ul { margin: 6px 0 0; padding-left: 18px; }
+  .totais { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
+  .tot { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+  .tot span { display: block; font-size: 12px; color: var(--muted); }
+  .tot b { font-size: 20px; font-variant-numeric: tabular-nums; }
+  .tot.main { border-color: var(--accent); }
+  .table-wrap { overflow-x: auto; margin-top: 14px; }
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  th, td { text-align: right; padding: 7px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  th:first-child, td:first-child, th:nth-child(2), td:nth-child(2) { text-align: left; }
+  th { font-size: 12px; color: var(--muted); font-weight: 600; }
+  .badge { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 12px; font-weight: 600; }
+  .b-ok { background: var(--ok-bg); color: var(--ok); }
+  .b-warn { background: var(--warn-bg); color: var(--warn); }
+  .b-err { background: var(--err-bg); color: var(--err); }
+  .erros-item td { text-align: left; white-space: normal; color: var(--err); font-size: 13px; }
+  footer { max-width: 1180px; margin: 0 auto; padding: 0 16px 24px; color: var(--muted); font-size: 12px; }
+  footer a { color: var(--accent); }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Calculadora IBS/CBS &mdash; Simples Nacional</h1>
+  <p>Cálculo conforme NT 2026.005, com base nos dados oficiais da Receita Federal.</p>
+</header>
+
+<main>
+  <form id="form" novalidate>
+    <section class="card">
+      <h2>Dados da operação</h2>
+      <div class="grid">
+        <div>
+          <label for="data">Data do fato gerador</label>
+          <input type="date" id="data" required>
+          <div class="hint">Cálculo disponível a partir de 01/01/2027.</div>
+        </div>
+        <div>
+          <label for="tpDoc">Documento fiscal</label>
+          <select id="tpDoc">
+            <option value="55">55 - NF-e</option>
+            <option value="65">65 - NFC-e</option>
+          </select>
+        </div>
+        <div>
+          <label for="crt">Regime tributário do emitente (CRT)</label>
+          <select id="crt">
+            <option value="1">1 - Simples Nacional</option>
+            <option value="2">2 - Simples Nacional (excesso de sublimite)</option>
+            <option value="3">3 - Regime Normal, apuração IBS/CBS por fora</option>
+          </select>
+        </div>
+        <div>
+          <label for="tpEnteGov">Compra governamental</label>
+          <select id="tpEnteGov">
+            <option value="">Não</option>
+            <option value="1">1 - União</option>
+            <option value="2">2 - Estado</option>
+            <option value="3">3 - Distrito Federal</option>
+            <option value="4">4 - Município</option>
+          </select>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Itens</h2>
+      <div id="itens"></div>
+      <div class="actions">
+        <button type="button" id="addItem">+ Adicionar item</button>
+        <button type="submit" class="primary" id="calcular">Calcular</button>
+      </div>
+      <div id="erroGeral" class="msg err" hidden></div>
+    </section>
+  </form>
+
+  <section class="card" id="resultado" hidden>
+    <h2>Resultado</h2>
+    <div class="totais" id="totais"></div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Item</th><th>Situação</th><th>Receita bruta</th><th>Base IBS/CBS</th>
+            <th>% IBS</th><th>IBS</th><th>% CBS</th><th>CBS</th><th>IS</th><th>Total item</th>
+          </tr>
+        </thead>
+        <tbody id="linhas"></tbody>
+      </table>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <span id="versao">Carregando versão da base...</span>
+  &middot; <a href="swagger-ui/index.html" target="_blank" rel="noopener">Documentação técnica da API</a>
+</footer>
+
+<datalist id="listaClassTrib"></datalist>
+
+<template id="tplItem">
+  <div class="item">
+    <div class="item-head">
+      <strong class="item-titulo">Item 1</strong>
+      <button type="button" class="link remover">Remover</button>
+    </div>
+    <div class="grid">
+      <div>
+        <label>Atividade do Simples (cAtivSN)</label>
+        <select class="cAtivSN"></select>
+      </div>
+      <div>
+        <label>Classificação tributária (cClassTrib)</label>
+        <input class="cClassTrib" list="listaClassTrib" inputmode="numeric" maxlength="6"
+               placeholder="Ex.: 000001" value="000001">
+        <div class="hint descClassTrib"></div>
+      </div>
+      <div>
+        <label>Base de cálculo (R$)</label>
+        <input class="baseCalculo" inputmode="decimal" placeholder="0,00">
+        <div class="hint">Sem o Imposto Seletivo</div>
+      </div>
+      <div>
+        <label>Imposto Seletivo (R$)</label>
+        <input class="valorIS" inputmode="decimal" placeholder="0,00">
+      </div>
+      <div>
+        <label>Alíquota IBS (%)</label>
+        <input class="pIBSSN" inputmode="decimal" placeholder="Ex.: 1,25">
+      </div>
+      <div>
+        <label>Alíquota CBS (%)</label>
+        <input class="pCBSSN" inputmode="decimal" placeholder="Ex.: 2,75">
+      </div>
+    </div>
+  </div>
+</template>
+
+<script>
+(function () {
+  'use strict';
+  var API = 'calculadora/';
+  var $ = function (id) { return document.getElementById(id); };
+  var itensEl = $('itens');
+  var atividades = [];
+  var classTribs = {};
+
+  // ---------- utilidades ----------
+  function store(key, val) {
+    try {
+      if (val === undefined) return localStorage.getItem('calc.' + key);
+      localStorage.setItem('calc.' + key, val);
+    } catch (e) { return null; }
+  }
+  function hojeOuMinimo() {
+    var hoje = new Date();
+    var iso = new Date(hoje.getTime() - hoje.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+    return iso < '2027-01-01' ? '2027-01-01' : iso;
+  }
+  // Aceita "1.234,56", "1234,56" ou "1234.56" e devolve "1234.56" (ou "" se vazio).
+  function paraDecimal(txt) {
+    var s = String(txt || '').trim().replace(/\s|R\$|%/g, '');
+    if (!s) return '';
+    if (s.indexOf(',') >= 0) s = s.replace(/\./g, '').replace(',', '.');
+    return s;
+  }
+  var fmtMoeda = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
+  var fmtNum = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 4 });
+  function moeda(v) { return v == null || v === '' ? '—' : fmtMoeda.format(Number(v)); }
+  function perc(v) { return v == null || v === '' ? '—' : fmtNum.format(Number(v)) + '%'; }
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function getJSON(url) {
+    return fetch(url, { headers: { Accept: 'application/json' } }).then(function (r) {
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return r.json();
+    });
+  }
+
+  // ---------- carga de listas ----------
+  function carregarAtividades() {
+    var url = API + 'simples-nacional/atividades?data=' + encodeURIComponent($('data').value) +
+              '&tpDoc=' + encodeURIComponent($('tpDoc').value);
+    return getJSON(url).then(function (lista) {
+      atividades = lista.filter(function (a) { return a.admissivelNoDocumento !== false; });
+      itensEl.querySelectorAll('.cAtivSN').forEach(preencherAtividades);
+    }).catch(function () {
+      atividades = [];
+      itensEl.querySelectorAll('.cAtivSN').forEach(preencherAtividades);
+    });
+  }
+  function preencherAtividades(sel) {
+    var atual = sel.value || store('cAtivSN') || '01';
+    sel.innerHTML = atividades.length ? '' : '<option value="">(nenhuma atividade para esta data/documento)</option>';
+    atividades.forEach(function (a) {
+      var o = document.createElement('option');
+      o.value = a.codigo;
+      o.textContent = a.codigo + ' - ' + a.descricao + (a.rotuloCurtoAnexo ? ' (Anexo ' + a.rotuloCurtoAnexo + ')' : '');
+      sel.appendChild(o);
+    });
+    if (atividades.some(function (a) { return a.codigo === atual; })) sel.value = atual;
+  }
+  function carregarClassTribs() {
+    return getJSON(API + 'simples-nacional/classificacoes?data=' + encodeURIComponent($('data').value) +
+                   '&tpDoc=' + encodeURIComponent($('tpDoc').value))
+      .then(function (lista) {
+        classTribs = {};
+        var dl = $('listaClassTrib');
+        dl.innerHTML = '';
+        lista.forEach(function (c) {
+          classTribs[c.codigo] = c;
+          var o = document.createElement('option');
+          o.value = c.codigo;
+          o.label = c.codigo + ' - ' + c.descricao;
+          o.textContent = c.codigo + ' - ' + c.descricao;
+          dl.appendChild(o);
+        });
+        itensEl.querySelectorAll('.cClassTrib').forEach(descreverClassTrib);
+      }).catch(function () { /* lista é só ajuda; o cálculo valida o código */ });
+  }
+  function descreverClassTrib(inp) {
+    var c = classTribs[inp.value.trim()];
+    var hint = inp.parentNode.querySelector('.descClassTrib');
+    hint.textContent = c ? c.descricao + (c.tpRBSNDescricao ? ' — ' + c.tpRBSNDescricao : '') : '';
+  }
+
+  // ---------- itens ----------
+  function renumerar() {
+    var itens = itensEl.querySelectorAll('.item');
+    itens.forEach(function (el, i) {
+      el.querySelector('.item-titulo').textContent = 'Item ' + (i + 1);
+      el.querySelector('.remover').hidden = itens.length === 1;
+    });
+  }
+  function adicionarItem() {
+    var el = $('tplItem').content.firstElementChild.cloneNode(true);
+    el.querySelector('.pIBSSN').value = store('pIBSSN') || '';
+    el.querySelector('.pCBSSN').value = store('pCBSSN') || '';
+    preencherAtividades(el.querySelector('.cAtivSN'));
+    var ct = el.querySelector('.cClassTrib');
+    ct.addEventListener('input', function () { descreverClassTrib(ct); });
+    el.querySelector('.remover').addEventListener('click', function () { el.remove(); renumerar(); });
+    itensEl.appendChild(el);
+    descreverClassTrib(ct);
+    renumerar();
+  }
+
+  // ---------- cálculo ----------
+  function montarRequisicao() {
+    var req = {
+      id: 'tela-' + Date.now(),
+      versao: '2.0.0',
+      data: $('data').value,
+      tpDoc: $('tpDoc').value,
+      CRT: $('crt').value,
+      itens: []
+    };
+    if (req.CRT === '3') req.tpRegimeIBSCBS = '2';
+    if ($('tpEnteGov').value) req.tpEnteGov = $('tpEnteGov').value;
+    itensEl.querySelectorAll('.item').forEach(function (el, i) {
+      var item = {
+        numero: i + 1,
+        cAtivSN: el.querySelector('.cAtivSN').value,
+        cClassTrib: el.querySelector('.cClassTrib').value.trim(),
+        baseCalculo: paraDecimal(el.querySelector('.baseCalculo').value),
+        valorImpostoSeletivo: paraDecimal(el.querySelector('.valorIS').value) || '0.00'
+      };
+      var pIBS = paraDecimal(el.querySelector('.pIBSSN').value);
+      var pCBS = paraDecimal(el.querySelector('.pCBSSN').value);
+      if (pIBS) item.pIBSSN = pIBS;
+      if (pCBS) item.pCBSSN = pCBS;
+      req.itens.push(item);
+    });
+    return req;
+  }
+  function listaErros(erros) {
+    return '<ul>' + (erros || []).map(function (e) {
+      return '<li><b>' + esc(e.code) + '</b> ' + esc(e.title) + (e.detail ? ' — ' + esc(e.detail) : '') + '</li>';
+    }).join('') + '</ul>';
+  }
+  var SITUACAO = {
+    CALCULADO: ['Calculado', 'b-ok'],
+    NAO_CALCULADO: ['Não calculado', 'b-warn'],
+    NAO_IMPLEMENTADO: ['Não implementado', 'b-warn'],
+    INCONSISTENCIA_ENTRADA: ['Dados inválidos', 'b-err'],
+    FALHA_TECNICA: ['Falha técnica', 'b-err']
+  };
+  function mostrarResultado(res) {
+    var t = res.total || {};
+    var tot = [
+      ['Total de tributos', t.totalTributos, true],
+      ['IBS', t.vIBSSNtot], ['CBS', t.vCBSSNtot], ['Imposto Seletivo', t.totalIs],
+      ['Receita bruta', t.vRBSNtot], ['Base IBS/CBS', t.vBC]
+    ];
+    if (Number(t.vIBSSNtotPendSusp) || Number(t.vCBSSNtotPendSusp)) {
+      tot.push(['IBS pendente/suspenso', t.vIBSSNtotPendSusp], ['CBS pendente/suspenso', t.vCBSSNtotPendSusp]);
+    }
+    $('totais').innerHTML = tot.map(function (x) {
+      return '<div class="tot' + (x[2] ? ' main' : '') + '"><span>' + x[0] + '</span><b>' + moeda(x[1]) + '</b></div>';
+    }).join('');
+
+    var html = '';
+    (res.objetos || []).forEach(function (o) {
+      var c = o.tribCalc || {};
+      var s = SITUACAO[o.estadoItem] || [o.estadoItem, 'b-warn'];
+      html += '<tr><td>' + esc(o.nObj) + '</td><td><span class="badge ' + s[1] + '">' + esc(s[0]) + '</span>' +
+        (c.tpRBSNDescricao ? '<div class="hint">' + esc(c.tpRBSNDescricao) + '</div>' : '') + '</td>' +
+        '<td>' + moeda(c.vRBSNitem) + '</td><td>' + moeda(c.vBC) + '</td>' +
+        '<td>' + perc(c.pIBSSN) + '</td><td>' + moeda(c.vIBSSN) + '</td>' +
+        '<td>' + perc(c.pCBSSN) + '</td><td>' + moeda(c.vCBSSN) + '</td>' +
+        '<td>' + moeda(c.IS && c.IS.valor) + '</td><td><b>' + moeda(c.totalItem) + '</b></td></tr>';
+      if (o.erros && o.erros.length) {
+        html += '<tr class="erros-item"><td colspan="10">' + listaErros(o.erros) + '</td></tr>';
+      }
+    });
+    $('linhas').innerHTML = html;
+    $('resultado').hidden = false;
+    $('resultado').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+  function calcular(ev) {
+    ev.preventDefault();
+    var erro = $('erroGeral');
+    erro.hidden = true;
+    var req = montarRequisicao();
+    var primeiro = req.itens[0] || {};
+    if (primeiro.pIBSSN) store('pIBSSN', primeiro.pIBSSN.replace('.', ','));
+    if (primeiro.pCBSSN) store('pCBSSN', primeiro.pCBSSN.replace('.', ','));
+    if (primeiro.cAtivSN) store('cAtivSN', primeiro.cAtivSN);
+    store('tpDoc', req.tpDoc); store('crt', req.CRT);
+
+    var btn = $('calcular');
+    btn.disabled = true; btn.textContent = 'Calculando...';
+    fetch(API + 'observabilidade/simples-nacional', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify(req)
+    }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (body) { return { ok: r.ok, body: body, status: r.status }; });
+    }).then(function (r) {
+      if (r.ok) { mostrarResultado(r.body); return; }
+      $('resultado').hidden = true;
+      erro.innerHTML = '<b>' + esc(r.body.title || ('Erro ' + r.status)) + '</b>' + listaErros(r.body.errors);
+      erro.hidden = false;
+    }).catch(function () {
+      erro.innerHTML = '<b>Não foi possível falar com o servidor.</b> Verifique se a calculadora está em execução.';
+      erro.hidden = false;
+    }).then(function () {
+      btn.disabled = false; btn.textContent = 'Calcular';
+    });
+  }
+
+  // ---------- início ----------
+  $('data').value = hojeOuMinimo();
+  if (store('tpDoc')) $('tpDoc').value = store('tpDoc');
+  if (store('crt')) $('crt').value = store('crt');
+  $('data').addEventListener('change', function () { carregarAtividades(); carregarClassTribs(); });
+  $('tpDoc').addEventListener('change', function () { carregarAtividades(); carregarClassTribs(); });
+  $('addItem').addEventListener('click', adicionarItem);
+  $('form').addEventListener('submit', calcular);
+  adicionarItem();
+  carregarAtividades();
+  carregarClassTribs();
+  getJSON('versao').then(function (v) {
+    $('versao').textContent = 'Base de dados ' + v.versaoDb + ' (' + v.dataVersaoDb + ') · aplicação ' + v.versaoApp;
+  }).catch(function () { $('versao').textContent = 'Versão da base indisponível'; });
+})();
+</script>
+</body>
+</html>
