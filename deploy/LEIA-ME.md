@@ -10,7 +10,7 @@ A documentação técnica (Swagger) continua em `http://IP-DO-SERVIDOR:8082/api/
 
 ## Pré-requisitos no servidor
 
-- **JDK 21** instalado (ex.: Microsoft Build of OpenJDK 21 ou Eclipse Temurin 21).
+- **JDK 25** instalado (ex.: Microsoft Build of OpenJDK 25 ou Eclipse Temurin 25). A partir da versão 1.0.2 da calculadora, o Java 21 não serve mais.
 - Esta pasta do projeto copiada para o servidor, **com o banco já gerado** em `calculadora\db\calculadora-pro.db`.
 - A rede do Windows configurada como **Particular** (ou Domínio), não Pública.
 
@@ -19,7 +19,7 @@ A documentação técnica (Swagger) continua em `http://IP-DO-SERVIDOR:8082/api/
 Em um PowerShell **aberto como Administrador**, dentro da pasta do projeto:
 
 ```powershell
-$env:JAVA_HOME = "C:\Program Files\Microsoft\jdk-21.0.13.102-hotspot"   # ajuste se o caminho for outro
+$env:JAVA_HOME = "C:\Program Files\Microsoft\jdk-25.0.5.102-hotspot"   # ajuste se o caminho for outro
 .\mvnw.cmd package -DskipTests
 powershell -ExecutionPolicy Bypass -File .\deploy\instalar-servidor.ps1
 ```
@@ -38,7 +38,6 @@ Rodar o script de novo atualiza a instalação.
 Quando a Receita publicar novos scripts:
 
 1. Baixe a pasta `flyway/` mais recente de https://github.com/ReceitaFederal/calculadora-rtc-regime-regular e substitua a do projeto.
-   > O README oficial manda pegar do repositório `calculadora-rtc-simples-nacional`, mas a pasta só existe no `calculadora-rtc-regime-regular`.
 2. Gere o banco: `.\mvnw.cmd flyway:migrate "-Dflyway.configFiles=flyway\flyway-pro.conf" --batch-mode --errors`
 3. Rode de novo o `instalar-servidor.ps1`.
 
@@ -63,4 +62,4 @@ O log cresce com o tempo. Se ficar grande, pare a calculadora, apague `logs\calc
 
 Ao incorporar uma versão nova da calculadora da Receita, preserve esses três pontos.
 
-Os testes automáticos precisam de `-Dapplication.db.download.url=`, porque o perfil de testes do projeto original não define essa propriedade. Com o banco atual (V0059), dois testes originais sobre o cClassTrib 820 falham: a Receita habilitou esse código depois que os testes foram escritos.
+Os testes automáticos precisam de `-Dapplication.db.download.url=`, porque o perfil de testes do projeto original não define essa propriedade. Cada versão nova da calculadora pode exigir scripts Flyway mais novos: se muitos testes falharem com `no such table` ou `no such column`, atualize a pasta `flyway/` e gere o banco de novo. A versão 1.0.2 foi validada com o banco V0073 (380 testes passando).

@@ -30,7 +30,7 @@ if (-not $admin) { throw "Execute este script em um PowerShell aberto como Admin
 
 if (-not $JavaHome) {
     $JavaHome = Get-ChildItem "C:\Program Files\Microsoft", "C:\Program Files\Eclipse Adoptium", "C:\Program Files\Java" `
-        -Directory -Filter "jdk-21*" -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty FullName
+        -Directory -Filter "jdk-25*" -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty FullName
 }
 $Java = Join-Path $JavaHome "bin\java.exe"
 if (-not $JavaHome -or -not (Test-Path $Java)) {
@@ -62,7 +62,7 @@ Copy-Item $Banco "$PastaInstalacao\calculadora\db\calculadora-pro.db" -Force
 $iniciar = @"
 @echo off
 cd /d "$PastaInstalacao"
-"$Java" -Xms256m -Xmx1g -Dspring.profiles.active=offline -Dserver.port=$Porta -jar api-simples-nacional.jar >> "logs\calculadora.log" 2>&1
+"$Java" --enable-native-access=ALL-UNNAMED -Xms256m -Xmx1g -Dspring.profiles.active=offline -Dserver.port=$Porta -jar api-simples-nacional.jar >> "logs\calculadora.log" 2>&1
 "@
 Set-Content -Path "$PastaInstalacao\iniciar.cmd" -Value $iniciar -Encoding ASCII
 
