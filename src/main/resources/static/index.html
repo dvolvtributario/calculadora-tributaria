@@ -33,6 +33,21 @@
                   background: var(--bg); border: 1px solid var(--line); border-radius: 6px; }
   input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
   .hint { font-size: 12px; color: var(--muted); margin-top: 3px; }
+  .combo { position: relative; }
+  .combo input { padding-right: 30px; }
+  .combo-seta { position: absolute; right: 1px; top: 1px; bottom: 1px; width: 28px; padding: 0; border: 0;
+                background: none; color: var(--muted); cursor: pointer; }
+  .combo-lista { position: absolute; z-index: 20; left: 0; top: calc(100% + 2px); width: max(100%, 460px);
+                 max-width: calc(100vw - 32px); max-height: 320px; overflow-y: auto; margin: 0; padding: 4px 0;
+                 list-style: none; background: var(--card); border: 1px solid var(--line); border-radius: 6px;
+                 box-shadow: 0 6px 18px rgba(0, 0, 0, .18); }
+  .combo-lista li { padding: 6px 10px; cursor: pointer; font-size: 13px; line-height: 1.35; }
+  .combo-lista li b { font-variant-numeric: tabular-nums; margin-right: 6px; }
+  .combo-lista li.atual { background: var(--ok-bg); }
+  .combo-lista li.ativo { background: var(--accent); color: var(--accent-text); }
+  .combo-lista li.vazio { color: var(--muted); cursor: default; }
+  .campoNcm { margin-top: 10px; }
+  .campoNcm .obrig { color: var(--warn); }
   .item { border: 1px solid var(--line); border-radius: 8px; padding: 12px; margin-bottom: 12px; }
   .item-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
   .item-head strong { font-size: 14px; }
@@ -65,6 +80,17 @@
   .b-warn { background: var(--warn-bg); color: var(--warn); }
   .b-err { background: var(--err-bg); color: var(--err); }
   .erros-item td { text-align: left; white-space: normal; color: var(--err); font-size: 13px; }
+  .motivo-item td { text-align: left; white-space: normal; color: var(--warn); font-size: 13px; }
+  .memoria-item td { text-align: left; white-space: normal; font-size: 13px; padding-top: 0; }
+  .memoria-item details summary { cursor: pointer; color: var(--accent); width: max-content; }
+  .memoria-item dl { margin: 6px 0 2px; display: grid; grid-template-columns: max-content 1fr; gap: 4px 10px; }
+  .memoria-item dt { font-weight: 600; }
+  .memoria-item dd { margin: 0; color: var(--muted); }
+  button.explicar { border: 0; background: none; color: var(--accent); padding: 0 4px; font-size: 12px;
+                    text-decoration: underline; }
+  .explicacao { margin: 4px 0 6px; padding: 6px 10px; border-left: 3px solid currentColor;
+                color: var(--text); background: var(--card); border-radius: 4px; font-size: 13px; }
+  .explicacao b { display: block; }
   footer { max-width: 1180px; margin: 0 auto; padding: 0 16px 24px; color: var(--muted); font-size: 12px; }
   footer a { color: var(--accent); }
   [hidden] { display: none !important; }
@@ -147,7 +173,6 @@
   &middot; <a href="swagger-ui/index.html" target="_blank" rel="noopener">Documentação técnica da API</a>
 </footer>
 
-<datalist id="listaClassTrib"></datalist>
 
 <template id="tplItem">
   <div class="item">
@@ -160,11 +185,20 @@
         <label>Atividade do Simples (cAtivSN)</label>
         <select class="cAtivSN"></select>
       </div>
-      <div>
+      <div class="campoClassTrib">
         <label>Classificação tributária (cClassTrib)</label>
-        <input class="cClassTrib" list="listaClassTrib" inputmode="numeric" maxlength="6"
-               placeholder="Ex.: 000001" value="000001">
+        <div class="combo">
+          <input class="cClassTrib" autocomplete="off" maxlength="60" role="combobox" aria-expanded="false"
+                 aria-autocomplete="list" placeholder="Código ou parte da descrição" value="000001">
+          <button type="button" class="combo-seta" tabindex="-1" aria-label="Mostrar todos os códigos">&#9662;</button>
+          <ul class="combo-lista" role="listbox" hidden></ul>
+        </div>
         <div class="hint descClassTrib"></div>
+        <div class="campoNcm" hidden>
+          <label>NCM do produto <span class="obrig">(obrigatório para este cClassTrib)</span></label>
+          <input class="ncm" inputmode="numeric" maxlength="10" placeholder="8 dígitos, ex.: 10062010">
+          <div class="hint">Este cClassTrib só vale para os produtos listados no anexo da LC 214/2025.</div>
+        </div>
       </div>
       <div>
         <label>Base de cálculo (R$)</label>
@@ -259,23 +293,97 @@
                    '&tpDoc=' + encodeURIComponent($('tpDoc').value))
       .then(function (lista) {
         classTribs = {};
-        var dl = $('listaClassTrib');
-        dl.innerHTML = '';
-        lista.forEach(function (c) {
-          classTribs[c.codigo] = c;
-          var o = document.createElement('option');
-          o.value = c.codigo;
-          o.label = c.codigo + ' - ' + c.descricao;
-          o.textContent = c.codigo + ' - ' + c.descricao;
-          dl.appendChild(o);
-        });
+        classTribLista = lista;
+        lista.forEach(function (c) { classTribs[c.codigo] = c; });
         itensEl.querySelectorAll('.cClassTrib').forEach(descreverClassTrib);
       }).catch(function () { /* lista é só ajuda; o cálculo valida o código */ });
   }
   function descreverClassTrib(inp) {
+    var campo = inp.closest('.campoClassTrib');
     var c = classTribs[inp.value.trim()];
-    var hint = inp.parentNode.querySelector('.descClassTrib');
-    hint.textContent = c ? c.descricao + (c.tpRBSNDescricao ? ' — ' + c.tpRBSNDescricao : '') : '';
+    campo.querySelector('.descClassTrib').textContent =
+      c ? c.descricao + (c.tpRBSNDescricao ? ' — ' + c.tpRBSNDescricao : '') : '';
+    // Mesma regra do cálculo: NCM e EXCECAO_NCM exigem o NCM do produto neste documento.
+    campo.querySelector('.campoNcm').hidden = !(c && (c.nomenclatura === 'NCM' || c.nomenclatura === 'EXCECAO_NCM'));
+  }
+
+  // ---------- lista de cClassTrib ----------
+  // Ao abrir, mostra TODOS os códigos (o atual destacado); ao digitar, filtra por código ou descrição.
+  var classTribLista = [];
+  function semAcento(s) { return String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase(); }
+  function ligarComboClassTrib(inp) {
+    var combo = inp.closest('.combo');
+    var ul = combo.querySelector('.combo-lista');
+    var ultimoValido = inp.value.trim();
+    var ativo = -1;
+
+    function opcoes() { return ul.querySelectorAll('li[data-codigo]'); }
+    function marcarAtivo(i) {
+      var lis = opcoes();
+      if (!lis.length) return;
+      ativo = (i + lis.length) % lis.length;
+      lis.forEach(function (li, j) { li.classList.toggle('ativo', j === ativo); });
+      lis[ativo].scrollIntoView({ block: 'nearest' });
+    }
+    function abrir(filtro) {
+      var termo = semAcento(filtro || '').trim();
+      var atual = inp.value.trim();
+      var itens = classTribLista.filter(function (c) {
+        return !termo || c.codigo.indexOf(termo) === 0 || semAcento(c.descricao).indexOf(termo) >= 0;
+      });
+      ul.innerHTML = itens.length ? itens.map(function (c) {
+        return '<li role="option" data-codigo="' + esc(c.codigo) + '"' + (c.codigo === atual ? ' class="atual"' : '') +
+          '><b>' + esc(c.codigo) + '</b>' + esc(c.descricao) + '</li>';
+      }).join('') : '<li class="vazio">' + (classTribLista.length ? 'Nenhum código encontrado' : 'Lista indisponível') + '</li>';
+      ul.hidden = false;
+      inp.setAttribute('aria-expanded', 'true');
+      ativo = -1;
+      var sel = ul.querySelector('li.atual');
+      if (sel && !termo) { ativo = Array.prototype.indexOf.call(opcoes(), sel); sel.scrollIntoView({ block: 'center' }); }
+    }
+    function fechar() { ul.hidden = true; inp.setAttribute('aria-expanded', 'false'); ativo = -1; }
+    function escolher(codigo) {
+      inp.value = codigo;
+      ultimoValido = codigo;
+      descreverClassTrib(inp);
+      fechar();
+    }
+
+    inp.addEventListener('focus', function () { inp.select(); abrir(''); });
+    inp.addEventListener('click', function () { if (ul.hidden) abrir(''); });
+    inp.addEventListener('input', function () { abrir(inp.value); descreverClassTrib(inp); });
+    inp.addEventListener('keydown', function (ev) {
+      if (ev.key === 'ArrowDown') { ev.preventDefault(); if (ul.hidden) abrir(''); marcarAtivo(ativo + 1); }
+      else if (ev.key === 'ArrowUp') { ev.preventDefault(); if (ul.hidden) abrir(''); marcarAtivo(ativo - 1); }
+      else if (ev.key === 'Enter' && !ul.hidden) {
+        ev.preventDefault();
+        var lis = opcoes();
+        if (ativo >= 0 && lis[ativo]) escolher(lis[ativo].dataset.codigo);
+        else if (lis.length === 1) escolher(lis[0].dataset.codigo);
+      } else if (ev.key === 'Escape') { fechar(); }
+    });
+    inp.addEventListener('blur', function () {
+      fechar();
+      var v = inp.value.trim();
+      if (classTribs[v] || /^\d{6}$/.test(v)) { ultimoValido = v; return; }
+      // Texto de busca sem escolher um código: volta para o código anterior.
+      inp.value = ultimoValido;
+      descreverClassTrib(inp);
+    });
+    // mousedown (e não click) para escolher antes do blur do campo.
+    ul.addEventListener('mousedown', function (ev) {
+      ev.preventDefault();
+      var li = ev.target.closest('li[data-codigo]');
+      if (li) escolher(li.dataset.codigo);
+    });
+    combo.querySelector('.combo-seta').addEventListener('mousedown', function (ev) {
+      ev.preventDefault();
+      if (ul.hidden) { inp.focus(); abrir(''); } else fechar();
+    });
+  }
+  function ncmDoItem(el) {
+    if (el.querySelector('.campoNcm').hidden) return '';
+    return el.querySelector('.ncm').value.replace(/[.\s-]/g, '');
   }
 
   // ---------- itens ----------
@@ -292,7 +400,7 @@
     el.querySelector('.pCBSSN').value = store('pCBSSN') || '';
     preencherAtividades(el.querySelector('.cAtivSN'));
     var ct = el.querySelector('.cClassTrib');
-    ct.addEventListener('input', function () { descreverClassTrib(ct); });
+    ligarComboClassTrib(ct);
     el.querySelector('.remover').addEventListener('click', function () { el.remove(); renumerar(); });
     itensEl.appendChild(el);
     descreverClassTrib(ct);
@@ -319,6 +427,8 @@
         baseCalculo: paraDecimal(el.querySelector('.baseCalculo').value),
         valorImpostoSeletivo: paraDecimal(el.querySelector('.valorIS').value) || '0.00'
       };
+      var ncm = ncmDoItem(el);
+      if (ncm) item.ncm = ncm;
       var pIBS = paraDecimal(el.querySelector('.pIBSSN').value);
       var pCBS = paraDecimal(el.querySelector('.pCBSSN').value);
       if (pIBS) item.pIBSSN = pIBS;
@@ -329,8 +439,45 @@
   }
   function listaErros(erros) {
     return '<ul>' + (erros || []).map(function (e) {
-      return '<li><b>' + esc(e.code) + '</b> ' + esc(e.title) + (e.detail ? ' — ' + esc(e.detail) : '') + '</li>';
+      var explicar = /^VSN-/.test(e.code || '')
+        ? ' <button type="button" class="explicar" data-codigo="' + esc(e.code) + '">o que é isso?</button>' : '';
+      return '<li><b>' + esc(e.code) + '</b> ' + esc(e.title) + (e.detail ? ' — ' + esc(e.detail) : '') +
+        explicar + '</li>';
     }).join('') + '</ul>';
+  }
+  // Explicação de um código VSN-, buscada só quando o usuário pede (e guardada para não buscar de novo).
+  var explicacoes = {};
+  function buscarExplicacao(codigo) {
+    if (!explicacoes[codigo]) {
+      explicacoes[codigo] = getJSON(API + 'observabilidade/simples-nacional/erros?codigo=' + encodeURIComponent(codigo))
+        .catch(function (e) { delete explicacoes[codigo]; throw e; });
+    }
+    return explicacoes[codigo];
+  }
+  document.addEventListener('click', function (ev) {
+    var btn = ev.target.closest('button.explicar');
+    if (!btn) return;
+    var li = btn.closest('li');
+    var aberta = li.querySelector('.explicacao');
+    if (aberta) { aberta.remove(); btn.textContent = 'o que é isso?'; return; }
+    var box = document.createElement('div');
+    box.className = 'explicacao';
+    box.textContent = 'Carregando explicação...';
+    li.appendChild(box);
+    btn.textContent = 'ocultar';
+    buscarExplicacao(btn.dataset.codigo).then(function (x) {
+      box.innerHTML = (x.titulo ? '<b>' + esc(x.titulo) + '</b>' : '') + esc(x.descricao || 'Sem descrição disponível.');
+    }).catch(function () {
+      box.textContent = 'Não há explicação disponível para este código.';
+    });
+  });
+  function memoriaCalculo(m) {
+    if (!m) return '';
+    var linhas = [['IBS', m.ibs], ['CBS', m.cbs]].filter(function (x) { return x[1]; });
+    if (!linhas.length) return '';
+    return '<details><summary>Ver memória de cálculo</summary><dl>' + linhas.map(function (x) {
+      return '<dt>' + x[0] + '</dt><dd>' + esc(x[1]) + '</dd>';
+    }).join('') + '</dl></details>';
   }
   var SITUACAO = {
     CALCULADO: ['Calculado', 'b-ok'],
@@ -363,6 +510,11 @@
         '<td>' + perc(c.pIBSSN) + '</td><td>' + moeda(c.vIBSSN) + '</td>' +
         '<td>' + perc(c.pCBSSN) + '</td><td>' + moeda(c.vCBSSN) + '</td>' +
         '<td>' + moeda(c.IS && c.IS.valor) + '</td><td><b>' + moeda(c.totalItem) + '</b></td></tr>';
+      if (o.motivoEstado && o.motivoEstado.descricao) {
+        html += '<tr class="motivo-item"><td colspan="10">Motivo: ' + esc(o.motivoEstado.descricao) + '</td></tr>';
+      }
+      var mem = memoriaCalculo(c.memoriaCalculo);
+      if (mem) html += '<tr class="memoria-item"><td colspan="10">' + mem + '</td></tr>';
       if (o.erros && o.erros.length) {
         html += '<tr class="erros-item"><td colspan="10">' + listaErros(o.erros) + '</td></tr>';
       }

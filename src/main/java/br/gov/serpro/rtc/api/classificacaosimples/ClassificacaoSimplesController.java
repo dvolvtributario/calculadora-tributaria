@@ -15,6 +15,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import br.gov.serpro.rtc.domain.model.enumeration.SiglasDFeEnum;
+import br.gov.serpro.rtc.domain.service.NomenclaturaService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -60,9 +62,28 @@ public class ClassificacaoSimplesController {
              ORDER BY ct.CLTR_CD, ct.CLTR_INICIO_VIGENCIA DESC
             """;
 
-    private final NamedParameterJdbcTemplate jdbcTemplate;
+    private static final String SQL_SIGLA_DFE = """
+            SELECT td.TPDF_SIGLA
+              FROM TIPO_DFE td
+             WHERE td.TPDF_TIPO = :tpDoc
+               AND :data BETWEEN td.TPDF_INICIO_VIGENCIA AND COALESCE(td.TPDF_FIM_VIGENCIA, :data)
+             LIMIT 1
+            """;
 
-    public record ClassificacaoSimples(String codigo, String descricao, Integer tpRBSN, String tpRBSNDescricao) {
+    private final NamedParameterJdbcTemplate jdbcTemplate;
+    private final NomenclaturaService nomenclaturaService;
+
+    /**
+     * @param nomenclatura nomenclatura que o cálculo exige do item neste documento, pela mesma regra
+     *        da validação ({@link NomenclaturaService#determinarNomenclatura}): NCM, NBS, MISTO,
+     *        EXCECAO_NCM, EXCECAO_NBS ou SEM. Só é preenchida quando {@code tpDoc} é informado.
+     */
+    public record ClassificacaoSimples(String codigo, String descricao, Integer tpRBSN, String tpRBSNDescricao,
+            String nomenclatura) {
+
+        ClassificacaoSimples comNomenclatura(String valor) {
+            return new ClassificacaoSimples(codigo, descricao, tpRBSN, tpRBSNDescricao, valor);
+        }
     }
 
     @Operation(summary = "Listar cClassTrib (grupo da CBS) vigentes na data")
@@ -80,11 +101,31 @@ public class ClassificacaoSimplesController {
                         rs.getString("codigo"),
                         rs.getString("descricao"),
                         rs.getObject("tpRBSN") == null ? null : rs.getInt("tpRBSN"),
-                        rs.getString("tpRBSNDescricao")));
+                        rs.getString("tpRBSNDescricao"),
+                        null));
+        String siglaDfe = tpDoc == null ? null : buscarSiglaDfe(params);
         // Mais de uma vigência do mesmo código na data: fica a mais recente (como no cálculo).
         return linhas.stream()
                 .filter(distinctByCodigo())
+                .map(c -> siglaDfe == null ? c : c.comNomenclatura(nomenclatura(siglaDfe, c.codigo(), data)))
                 .toList();
+    }
+
+    private String buscarSiglaDfe(MapSqlParameterSource params) {
+        List<String> siglas = jdbcTemplate.queryForList(SQL_SIGLA_DFE, params, String.class);
+        if (siglas.isEmpty() || !SiglasDFeEnum.contemSiglaNormalizada(siglas.get(0))) {
+            return null;
+        }
+        return SiglasDFeEnum.getPorSiglaNormalizada(siglas.get(0)).getChaveNormalizada();
+    }
+
+    /** A lista é só ajuda para a tela: se a regra não puder ser determinada, o campo fica nulo. */
+    private String nomenclatura(String siglaDfe, String cClassTrib, LocalDate data) {
+        try {
+            return nomenclaturaService.determinarNomenclatura(siglaDfe, cClassTrib, data);
+        } catch (RuntimeException e) {
+            return null;
+        }
     }
 
     private static Predicate<ClassificacaoSimples> distinctByCodigo() {
