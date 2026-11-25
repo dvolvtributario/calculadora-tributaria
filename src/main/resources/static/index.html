@@ -61,12 +61,25 @@
   .combo-lista li.atual { background: var(--verde-100); }
   .combo-lista li.ativo { background: var(--accent); color: var(--accent-text); }
   .combo-lista li.vazio { color: var(--muted); cursor: default; }
-  .campoNcm { margin-top: 10px; }
+  .campoNcm, .campoFatorR { margin-top: 10px; }
+  /* "i" com as alíquotas usadas: aparece ao passar o mouse ou ao focar pelo teclado. */
+  .info-aliq { position: relative; display: inline-flex; align-items: center; justify-content: center;
+               width: 16px; height: 16px; margin-left: 4px; border-radius: 50%; vertical-align: 1px;
+               background: var(--verde-700); color: #fff; font: italic 700 11px/1 Georgia, serif; cursor: help; }
+  .info-aliq.sem { background: var(--warn-line); }
+  .info-aliq:focus { outline: 2px solid var(--verde-700); outline-offset: 2px; }
+  .info-tip { display: none; position: absolute; z-index: 30; left: -8px; top: calc(100% + 8px); width: 300px;
+              padding: 10px 12px; background: var(--tinta-900); color: #fff; font: 400 12.5px/1.45 var(--fonte);
+              font-style: normal; text-align: left; box-shadow: 0 8px 24px rgba(20, 24, 26, .25); }
+  .info-tip::before { content: ""; position: absolute; left: 12px; top: -6px; border: 6px solid transparent;
+                      border-top: 0; border-bottom-color: var(--tinta-900); }
+  .info-tip b { color: #b9e0ae; font-weight: 600; }
+  .info-aliq:hover .info-tip, .info-aliq:focus .info-tip { display: block; }
   .campoNcm .obrig { color: var(--warn); }
   .item { border: 1px solid var(--line); background: var(--papel-2); padding: 14px; margin-bottom: 14px; }
   .item-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
   .item-head strong { font: 600 14px var(--fonte-titulo); color: var(--verde-800); }
-  .item .grid { grid-template-columns: 2fr 2fr 1fr 1fr 1fr 1fr; }
+  .item .grid { grid-template-columns: 2fr 2fr 1fr 1fr; }
   @media (max-width: 900px) { .item .grid { grid-template-columns: 1fr 1fr; } }
   @media (max-width: 520px) { .item .grid { grid-template-columns: 1fr; } }
   button { font: inherit; font-weight: 500; border-radius: 0; padding: 10px 18px; cursor: pointer;
@@ -221,8 +234,18 @@
     </div>
     <div class="grid">
       <div>
-        <label>Atividade do Simples (cAtivSN)</label>
+        <label>Atividade do Simples (cAtivSN)
+          <span class="info-aliq" tabindex="0" role="note" aria-label="Alíquotas usadas no cálculo">i<span
+                class="info-tip" role="tooltip"></span></span>
+        </label>
         <select class="cAtivSN"></select>
+        <div class="campoFatorR" hidden>
+          <label>Fator "r" da empresa</label>
+          <select class="fatorR">
+            <option value="0">Menor que 28%</option>
+            <option value="1">28% ou mais</option>
+          </select>
+        </div>
       </div>
       <div class="campoClassTrib">
         <label>Classificação tributária (cClassTrib)</label>
@@ -248,15 +271,10 @@
         <label title="Imposto Seletivo">Imp. Seletivo (R$)</label>
         <input class="valorIS" inputmode="decimal" placeholder="0,00">
       </div>
-      <div>
-        <label>Alíquota IBS (%)</label>
-        <input class="pIBSSN" inputmode="decimal" placeholder="Ex.: 1,25">
-      </div>
-      <div>
-        <label>Alíquota CBS (%)</label>
-        <input class="pCBSSN" inputmode="decimal" placeholder="Ex.: 2,75">
-      </div>
     </div>
+    <!-- Alíquotas da 1ª faixa, preenchidas automaticamente (ver o "i" ao lado da atividade). -->
+    <input type="hidden" class="pIBSSN">
+    <input type="hidden" class="pCBSSN">
   </div>
 </template>
 
@@ -289,7 +307,7 @@
     return s;
   }
   var fmtMoeda = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
-  var fmtNum = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 4 });
+  var fmtNum = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 5 });
   function moeda(v) { return v == null || v === '' ? '—' : fmtMoeda.format(Number(v)); }
   function perc(v) { return v == null || v === '' ? '—' : fmtNum.format(Number(v)) + '%'; }
   function esc(s) {
@@ -326,6 +344,69 @@
       sel.appendChild(o);
     });
     if (atividades.some(function (a) { return a.codigo === atual; })) sel.value = atual;
+    aplicarAliquotaPadrao(sel.closest('.item'));
+  }
+
+  // ---------- alíquotas da 1ª faixa ----------
+  // Alíquotas efetivas de CBS e IBS da 1ª faixa de receita bruta, por Anexo e ano, em pontos percentuais:
+  // [CBS, IBS]. Fonte: tabela "Alíquotas Efetivas do Simples Nacional — 1ª faixa" da calculadora da
+  // Receita (piloto-cbs.tributos.gov.br), conforme a Resolução CGSN nº 190/2026. 2027 vale também para 2028.
+  // Na 1ª faixa a efetiva é a nominal × repartição; empresas em outras faixas têm alíquota maior (PGDAS-D).
+  var TABELA_1A_FAIXA = {
+    I:   { 2027: ['0.6132', '0.0068'],    2029: ['0.6200', '0.1360'],  2030: ['0.6200', '0.2720'],
+           2031: ['0.6200', '0.4080'],    2032: ['0.6200', '0.5440'],  2033: ['0.6200', '1.3600'] },
+    II:  { 2027: ['0.62325', '0.00675'],  2029: ['0.6300', '0.1440'],  2030: ['0.6300', '0.2880'],
+           2031: ['0.6300', '0.4320'],    2032: ['0.6300', '0.5760'],  2033: ['0.6300', '1.4400'] },
+    III: { 2027: ['0.9258', '0.0102'],    2029: ['0.9360', '0.2010'],  2030: ['0.9360', '0.4020'],
+           2031: ['0.9360', '0.6030'],    2032: ['0.9360', '0.8040'],  2033: ['0.9360', '2.0100'] },
+    IV:  { 2027: ['0.9567', '0.0108'],    2029: ['0.9675', '0.20025'], 2030: ['0.9675', '0.4005'],
+           2031: ['0.9675', '0.60075'],   2032: ['0.9675', '0.8010'],  2033: ['0.9675', '2.0025'] },
+    V:   { 2027: ['2.6288', '0.02945'],   2029: ['2.65825', '0.2170'], 2030: ['2.65825', '0.4340'],
+           2031: ['2.65825', '0.6510'],   2032: ['2.65825', '0.8680'], 2033: ['2.65825', '2.1700'] }
+  };
+  function atividadeDoItem(el) {
+    var cod = el.querySelector('.cAtivSN').value;
+    for (var i = 0; i < atividades.length; i++) if (atividades[i].codigo === cod) return atividades[i];
+    return null;
+  }
+  // Anexo usado pela atividade; nas sujeitas ao fator "r" depende da escolha do usuário.
+  function anexoDoItem(el) {
+    var a = atividadeDoItem(el);
+    var campo = el.querySelector('.campoFatorR');
+    campo.hidden = !(a && a.sujeitaFatorR);
+    if (!a) return null;
+    if (a.sujeitaFatorR) {
+      var opts = el.querySelector('.fatorR').options;
+      opts[0].textContent = 'Menor que 28% (Anexo ' + a.anexoSemFatorR + ')';
+      opts[1].textContent = '28% ou mais (Anexo ' + a.anexoComFatorR + ')';
+      return el.querySelector('.fatorR').value === '1' ? a.anexoComFatorR : a.anexoSemFatorR;
+    }
+    return a.anexoSemFatorR || null;
+  }
+  function comVirgula(v) { return v.replace('.', ','); }
+  // Define as alíquotas de IBS/CBS do item (campos ocultos) pela 1ª faixa do anexo/ano
+  // e escreve no "i" ao lado da atividade quais alíquotas serão usadas.
+  function aplicarAliquotaPadrao(el) {
+    if (!el) return;
+    var icone = el.querySelector('.info-aliq');
+    var tip = el.querySelector('.info-tip');
+    var anexo = anexoDoItem(el);
+    var ano = Number(($('data').value || '').slice(0, 4));
+    var linha = anexo && TABELA_1A_FAIXA[anexo] && TABELA_1A_FAIXA[anexo][ano === 2028 ? 2027 : ano];
+    el.querySelector('.pCBSSN').value = linha ? linha[0] : '';
+    el.querySelector('.pIBSSN').value = linha ? linha[1] : '';
+    icone.classList.toggle('sem', !linha);
+    if (!linha) {
+      var a = atividadeDoItem(el);
+      tip.textContent = !a ? 'Escolha a atividade para ver as alíquotas usadas.'
+        : !anexo ? 'Atividade sem anexo do Simples: não há alíquota de IBS e CBS.'
+        : 'Não há alíquota de 1ª faixa do Anexo ' + anexo + ' para ' + (ano || 'esta data') +
+          ' (a tabela oficial vai de 2027 a 2033).';
+      return;
+    }
+    tip.innerHTML = 'Alíquotas usadas no cálculo:<br>' +
+      'IBS <b>' + comVirgula(linha[1]) + '%</b> · CBS <b>' + comVirgula(linha[0]) + '%</b><br>' +
+      '1ª faixa do Anexo ' + esc(anexo) + ' em ' + ano + ' (Resolução CGSN nº 190/2026).';
   }
   function carregarClassTribs() {
     return getJSON(API + 'simples-nacional/classificacoes?data=' + encodeURIComponent($('data').value) +
@@ -435,8 +516,8 @@
   }
   function adicionarItem() {
     var el = $('tplItem').content.firstElementChild.cloneNode(true);
-    el.querySelector('.pIBSSN').value = store('pIBSSN') || '';
-    el.querySelector('.pCBSSN').value = store('pCBSSN') || '';
+    el.querySelector('.cAtivSN').addEventListener('change', function () { aplicarAliquotaPadrao(el); });
+    el.querySelector('.fatorR').addEventListener('change', function () { aplicarAliquotaPadrao(el); });
     preencherAtividades(el.querySelector('.cAtivSN'));
     var ct = el.querySelector('.cClassTrib');
     ligarComboClassTrib(ct);
@@ -568,8 +649,6 @@
     erro.hidden = true;
     var req = montarRequisicao();
     var primeiro = req.itens[0] || {};
-    if (primeiro.pIBSSN) store('pIBSSN', primeiro.pIBSSN.replace('.', ','));
-    if (primeiro.pCBSSN) store('pCBSSN', primeiro.pCBSSN.replace('.', ','));
     if (primeiro.cAtivSN) store('cAtivSN', primeiro.cAtivSN);
     store('tpDoc', req.tpDoc); store('crt', req.CRT);
 
