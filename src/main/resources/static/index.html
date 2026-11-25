@@ -4,34 +4,48 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Calculadora IBS/CBS - Simples Nacional</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=Montserrat:wght@600;700;800&display=swap" rel="stylesheet">
 <style>
+  /* Identidade visual Greentax (cores e fontes do site greentaxcontabilidade.com.br). */
   :root {
-    --bg: #f4f6f9; --card: #ffffff; --text: #1d2733; --muted: #5d6b7a; --line: #dbe1e8;
-    --accent: #1f5fae; --accent-text: #ffffff; --ok: #1e7a46; --ok-bg: #e5f4eb;
-    --warn: #8a5a00; --warn-bg: #fdf3dc; --err: #b3261e; --err-bg: #fbe9e7;
-  }
-  @media (prefers-color-scheme: dark) {
-    :root {
-      --bg: #12161b; --card: #1b2128; --text: #e6ebf0; --muted: #9aa7b4; --line: #2e3742;
-      --accent: #5b9be6; --accent-text: #0b1420; --ok: #6fd39a; --ok-bg: #173325;
-      --warn: #f0c060; --warn-bg: #3a2f12; --err: #ff8a80; --err-bg: #3b1a18;
-    }
+    --verde-900: #0b3f21; --verde-800: #114e2a; --verde-700: #166936; --verde-400: #509f41;
+    --verde-100: #e4efe3; --verde-050: #f2f7f1;
+    --tinta-900: #14181a; --tinta-800: #262c2f; --tinta-600: #4a5257; --tinta-500: #667075;
+    --filete: #dcdfdd; --filete-forte: #b9bfbb; --papel-2: #f6f7f5;
+    --bg: var(--papel-2); --card: #ffffff; --text: var(--tinta-800); --muted: var(--tinta-500); --line: var(--filete);
+    --accent: var(--verde-700); --accent-text: #ffffff; --ok: var(--verde-700); --ok-bg: var(--verde-100);
+    --warn: #6b5310; --warn-bg: #fdf9ec; --warn-line: #c9a227; --err: #a4261d; --err-bg: #fbeeec;
+    --fonte: "Instrument Sans", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    --fonte-titulo: Montserrat, "Segoe UI", Roboto, Arial, sans-serif;
+    color-scheme: light;
   }
   * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--text);
-         font: 15px/1.45 "Segoe UI", system-ui, -apple-system, sans-serif; }
-  header { padding: 20px 16px 8px; max-width: 1180px; margin: 0 auto; }
-  header h1 { margin: 0; font-size: 22px; }
-  header p { margin: 4px 0 0; color: var(--muted); }
-  main { max-width: 1180px; margin: 0 auto; padding: 8px 16px 40px; }
-  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px;
-          padding: 16px; margin-top: 16px; }
-  .card h2 { margin: 0 0 12px; font-size: 16px; }
-  .grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
-  label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 4px; }
-  input, select { width: 100%; padding: 8px 10px; font: inherit; color: var(--text);
-                  background: var(--bg); border: 1px solid var(--line); border-radius: 6px; }
-  input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 var(--fonte); }
+  .topo { background: #fff; border-bottom: 1px solid var(--line); }
+  .topo-in { max-width: 1180px; margin: 0 auto; padding: 14px 16px; display: flex; align-items: center; gap: 16px; }
+  .logo { display: block; height: 48px; width: auto; }
+  @media (max-width: 520px) { .logo { height: 38px; } .topo-app { font-size: 13px; } }
+  .topo-sep { width: 1px; align-self: stretch; background: var(--line); }
+  .topo-app { font-weight: 500; color: var(--tinta-600); }
+  .intro { max-width: 1180px; margin: 0 auto; padding: 28px 16px 4px; }
+  .rotulo { margin: 0 0 8px; color: var(--verde-700); font-size: 12px; font-weight: 700;
+            text-transform: uppercase; letter-spacing: .14em; }
+  .intro h1 { margin: 0; font: 600 clamp(26px, 2.2vw + 14px, 36px)/1.15 var(--fonte-titulo);
+              letter-spacing: -.02em; color: var(--tinta-900); }
+  .intro h1 em { font-style: normal; color: var(--verde-700); }
+  .intro p.sub { margin: 8px 0 0; color: var(--tinta-600); max-width: 720px; }
+  main { max-width: 1180px; margin: 0 auto; padding: 8px 16px 48px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-top: 3px solid var(--verde-700);
+          padding: 20px; margin-top: 20px; }
+  .card h2 { margin: 0 0 14px; font: 600 18px/1.2 var(--fonte-titulo); letter-spacing: -.01em; color: var(--tinta-900); }
+  .grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+  label { display: block; font-size: 13px; font-weight: 500; color: var(--tinta-600); margin-bottom: 5px; }
+  input, select { width: 100%; padding: 9px 11px; font: inherit; color: var(--text);
+                  background: #fff; border: 1px solid var(--filete-forte); border-radius: 0; }
+  input::placeholder { color: #9aa3a7; }
+  input:focus, select:focus { outline: 2px solid var(--verde-700); outline-offset: -1px; border-color: var(--verde-700); }
   .hint { font-size: 12px; color: var(--muted); margin-top: 3px; }
   .combo { position: relative; }
   .combo input { padding-right: 30px; }
@@ -39,43 +53,50 @@
                 background: none; color: var(--muted); cursor: pointer; }
   .combo-lista { position: absolute; z-index: 20; left: 0; top: calc(100% + 2px); width: max(100%, 460px);
                  max-width: calc(100vw - 32px); max-height: 320px; overflow-y: auto; margin: 0; padding: 4px 0;
-                 list-style: none; background: var(--card); border: 1px solid var(--line); border-radius: 6px;
-                 box-shadow: 0 6px 18px rgba(0, 0, 0, .18); }
+                 list-style: none; background: var(--card); border: 1px solid var(--filete-forte);
+                 box-shadow: 0 8px 24px rgba(20, 24, 26, .14); }
   .combo-lista li { padding: 6px 10px; cursor: pointer; font-size: 13px; line-height: 1.35; }
   .combo-lista li b { font-variant-numeric: tabular-nums; margin-right: 6px; }
-  .combo-lista li.atual { background: var(--ok-bg); }
+  .combo-lista li:hover { background: var(--verde-050); }
+  .combo-lista li.atual { background: var(--verde-100); }
   .combo-lista li.ativo { background: var(--accent); color: var(--accent-text); }
   .combo-lista li.vazio { color: var(--muted); cursor: default; }
   .campoNcm { margin-top: 10px; }
   .campoNcm .obrig { color: var(--warn); }
-  .item { border: 1px solid var(--line); border-radius: 8px; padding: 12px; margin-bottom: 12px; }
-  .item-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
-  .item-head strong { font-size: 14px; }
+  .item { border: 1px solid var(--line); background: var(--papel-2); padding: 14px; margin-bottom: 14px; }
+  .item-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+  .item-head strong { font: 600 14px var(--fonte-titulo); color: var(--verde-800); }
   .item .grid { grid-template-columns: 2fr 2fr 1fr 1fr 1fr 1fr; }
   @media (max-width: 900px) { .item .grid { grid-template-columns: 1fr 1fr; } }
   @media (max-width: 520px) { .item .grid { grid-template-columns: 1fr; } }
-  button { font: inherit; border-radius: 6px; padding: 8px 14px; cursor: pointer;
-           border: 1px solid var(--line); background: var(--card); color: var(--text); }
-  button.primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent);
-                   font-weight: 600; padding: 10px 22px; }
-  button.link { border: 0; background: none; color: var(--err); padding: 2px 6px; }
+  button { font: inherit; font-weight: 500; border-radius: 0; padding: 10px 18px; cursor: pointer;
+           border: 1px solid var(--verde-700); background: #fff; color: var(--verde-700); }
+  button:hover { background: var(--verde-050); }
+  button.primary { background: var(--verde-700); color: #fff; font-weight: 600; padding: 11px 28px; }
+  button.primary:hover { background: var(--verde-800); border-color: var(--verde-800); }
+  .combo-seta:hover, button.link:hover, button.explicar:hover { background: none; }
+  button.link { border: 0; background: none; color: var(--err); padding: 2px 6px; font-size: 13px; }
   button:disabled { opacity: .6; cursor: wait; }
   .actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 4px; }
-  .msg { padding: 10px 12px; border-radius: 6px; margin-top: 12px; }
+  .msg { padding: 12px 14px; margin-top: 14px; border-left: 4px solid currentColor; }
   .msg.err { background: var(--err-bg); color: var(--err); }
-  .msg.warn { background: var(--warn-bg); color: var(--warn); }
+  .msg.warn { background: var(--warn-bg); color: var(--warn); border-left-color: var(--warn-line); }
   .msg ul { margin: 6px 0 0; padding-left: 18px; }
   .totais { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
-  .tot { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
-  .tot span { display: block; font-size: 12px; color: var(--muted); }
-  .tot b { font-size: 20px; font-variant-numeric: tabular-nums; }
-  .tot.main { border-color: var(--accent); }
+  .tot { border: 1px solid var(--line); background: var(--papel-2); padding: 12px 14px; }
+  .tot span { display: block; font-size: 11px; font-weight: 700; color: var(--muted);
+              text-transform: uppercase; letter-spacing: .1em; }
+  .tot b { font: 600 21px/1.3 var(--fonte-titulo); font-variant-numeric: tabular-nums; color: var(--tinta-900); }
+  .tot.main { background: var(--verde-700); border-color: var(--verde-700); }
+  .tot.main span { color: rgba(255, 255, 255, .78); }
+  .tot.main b { color: #fff; }
   .table-wrap { overflow-x: auto; margin-top: 14px; }
   table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
   th, td { text-align: right; padding: 7px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
   th:first-child, td:first-child, th:nth-child(2), td:nth-child(2) { text-align: left; }
-  th { font-size: 12px; color: var(--muted); font-weight: 600; }
-  .badge { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 12px; font-weight: 600; }
+  th { font-size: 11px; color: var(--muted); font-weight: 700; text-transform: uppercase; letter-spacing: .08em;
+       border-bottom: 2px solid var(--verde-700); }
+  .badge { display: inline-block; padding: 2px 8px; font-size: 12px; font-weight: 600; }
   .b-ok { background: var(--ok-bg); color: var(--ok); }
   .b-warn { background: var(--warn-bg); color: var(--warn); }
   .b-err { background: var(--err-bg); color: var(--err); }
@@ -89,18 +110,30 @@
   button.explicar { border: 0; background: none; color: var(--accent); padding: 0 4px; font-size: 12px;
                     text-decoration: underline; }
   .explicacao { margin: 4px 0 6px; padding: 6px 10px; border-left: 3px solid currentColor;
-                color: var(--text); background: var(--card); border-radius: 4px; font-size: 13px; }
+                color: var(--text); background: var(--card); font-size: 13px; }
   .explicacao b { display: block; }
-  footer { max-width: 1180px; margin: 0 auto; padding: 0 16px 24px; color: var(--muted); font-size: 12px; }
-  footer a { color: var(--accent); }
+  footer { background: var(--verde-900); color: rgba(255, 255, 255, .72); font-size: 13px; }
+  .rodape-in { max-width: 1180px; margin: 0 auto; padding: 20px 16px; display: flex; flex-wrap: wrap;
+               gap: 8px 16px; justify-content: space-between; align-items: center; }
+  .logo-rodape { display: block; height: 40px; width: auto; }
+  footer a { color: #fff; }
   [hidden] { display: none !important; }
 </style>
 </head>
 <body>
-<header>
-  <h1>Calculadora IBS/CBS &mdash; Simples Nacional</h1>
-  <p>Cálculo conforme NT 2026.005, com base nos dados oficiais da Receita Federal.</p>
+<header class="topo">
+  <div class="topo-in">
+    <img class="logo" src="logo-greentax.png" width="640" height="180"
+         alt="Greentax — Contabilidade e Assessoria Empresarial">
+    <span class="topo-sep" aria-hidden="true"></span>
+    <span class="topo-app">Calculadora de Tributos</span>
+  </div>
 </header>
+<section class="intro">
+  <p class="rotulo">Simples Nacional</p>
+  <h1>Calculadora de <em>IBS e CBS</em></h1>
+  <p class="sub">Cálculo conforme a NT 2026.005, com base nos dados oficiais da Receita Federal.</p>
+</section>
 
 <main>
   <form id="form" novalidate>
@@ -169,8 +202,14 @@
 </main>
 
 <footer>
-  <span id="versao">Carregando versão da base...</span>
-  &middot; <a href="swagger-ui/index.html" target="_blank" rel="noopener">Documentação técnica da API</a>
+  <div class="rodape-in">
+    <img class="logo-rodape" src="logo-greentax-branco.png" width="640" height="180"
+         alt="Greentax — Contabilidade e Assessoria Empresarial">
+    <span>
+      <span id="versao">Carregando versão da base...</span>
+      &middot; <a href="swagger-ui/index.html" target="_blank" rel="noopener">Documentação técnica da API</a>
+    </span>
+  </div>
 </footer>
 
 
@@ -206,7 +245,7 @@
         <div class="hint">Sem o Imposto Seletivo</div>
       </div>
       <div>
-        <label>Imposto Seletivo (R$)</label>
+        <label title="Imposto Seletivo">Imp. Seletivo (R$)</label>
         <input class="valorIS" inputmode="decimal" placeholder="0,00">
       </div>
       <div>
