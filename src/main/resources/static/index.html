@@ -26,6 +26,9 @@
   .topo { background: #fff; border-bottom: 1px solid var(--line); }
   .topo-in { max-width: 1180px; margin: 0 auto; padding: 14px 16px; display: flex; align-items: center; gap: 16px; }
   .logo { display: block; height: 48px; width: auto; }
+  .aviso-base { background: var(--warn-bg); border-bottom: 1px solid var(--warn-line); color: var(--warn); }
+  .aviso-base > div { max-width: 1180px; margin: 0 auto; padding: 10px 16px; font-size: 14px; }
+  .aviso-base b { font-weight: 700; }
   @media (max-width: 520px) { .logo { height: 38px; } .topo-app { font-size: 13px; } }
   .topo-sep { width: 1px; align-self: stretch; background: var(--line); }
   .topo-app { font-weight: 500; color: var(--tinta-600); }
@@ -142,6 +145,7 @@
     <span class="topo-app">Calculadora de Tributos</span>
   </div>
 </header>
+<div id="avisoBase" class="aviso-base" role="status" hidden></div>
 <section class="intro">
   <p class="rotulo">Simples Nacional</p>
   <h1>Calculadora de <em>IBS e CBS</em></h1>
@@ -161,6 +165,7 @@
         <div>
           <label for="tpDoc">Documento fiscal</label>
           <select id="tpDoc">
+            <option value="">Selecione...</option>
             <option value="55">55 - NF-e</option>
             <option value="65">65 - NFC-e</option>
           </select>
@@ -168,6 +173,7 @@
         <div>
           <label for="crt">Regime tributário do emitente (CRT)</label>
           <select id="crt">
+            <option value="">Selecione...</option>
             <option value="1">1 - Simples Nacional</option>
             <option value="2">2 - Simples Nacional (excesso de sublimite)</option>
             <option value="3">3 - Regime Normal, apuração IBS/CBS por fora</option>
@@ -176,7 +182,8 @@
         <div>
           <label for="tpEnteGov">Compra governamental</label>
           <select id="tpEnteGov">
-            <option value="">Não</option>
+            <option value="">Selecione...</option>
+            <option value="0">Não</option>
             <option value="1">1 - União</option>
             <option value="2">2 - Estado</option>
             <option value="3">3 - Distrito Federal</option>
@@ -239,9 +246,11 @@
                 class="info-tip" role="tooltip"></span></span>
         </label>
         <select class="cAtivSN"></select>
+        <div class="hint descAtividade"></div>
         <div class="campoFatorR" hidden>
           <label>Fator "r" da empresa</label>
           <select class="fatorR">
+            <option value="">Selecione...</option>
             <option value="0">Menor que 28%</option>
             <option value="1">28% ou mais</option>
           </select>
@@ -251,7 +260,7 @@
         <label>Classificação tributária (cClassTrib)</label>
         <div class="combo">
           <input class="cClassTrib" autocomplete="off" maxlength="60" role="combobox" aria-expanded="false"
-                 aria-autocomplete="list" placeholder="Código ou parte da descrição" value="000001">
+                 aria-autocomplete="list" placeholder="Código ou parte da descrição">
           <button type="button" class="combo-seta" tabindex="-1" aria-label="Mostrar todos os códigos">&#9662;</button>
           <ul class="combo-lista" role="listbox" hidden></ul>
         </div>
@@ -288,17 +297,6 @@
   var classTribs = {};
 
   // ---------- utilidades ----------
-  function store(key, val) {
-    try {
-      if (val === undefined) return localStorage.getItem('calc.' + key);
-      localStorage.setItem('calc.' + key, val);
-    } catch (e) { return null; }
-  }
-  function hojeOuMinimo() {
-    var hoje = new Date();
-    var iso = new Date(hoje.getTime() - hoje.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
-    return iso < '2027-01-01' ? '2027-01-01' : iso;
-  }
   // Aceita "1.234,56", "1234,56" ou "1234.56" e devolve "1234.56" (ou "" se vazio).
   function paraDecimal(txt) {
     var s = String(txt || '').trim().replace(/\s|R\$|%/g, '');
@@ -324,6 +322,11 @@
 
   // ---------- carga de listas ----------
   function carregarAtividades() {
+    if (!$('data').value || !$('tpDoc').value) {
+      atividades = [];
+      itensEl.querySelectorAll('.cAtivSN').forEach(preencherAtividades);
+      return Promise.resolve();
+    }
     var url = API + 'simples-nacional/atividades?data=' + encodeURIComponent($('data').value) +
               '&tpDoc=' + encodeURIComponent($('tpDoc').value);
     return getJSON(url).then(function (lista) {
@@ -335,8 +338,10 @@
     });
   }
   function preencherAtividades(sel) {
-    var atual = sel.value || store('cAtivSN') || '01';
-    sel.innerHTML = atividades.length ? '' : '<option value="">(nenhuma atividade para esta data/documento)</option>';
+    var atual = sel.value;
+    sel.innerHTML = '<option value="">' + (atividades.length ? 'Selecione...'
+      : !$('data').value || !$('tpDoc').value ? '(informe a data e o documento fiscal)'
+      : '(nenhuma atividade para esta data/documento)') + '</option>';
     atividades.forEach(function (a) {
       var o = document.createElement('option');
       o.value = a.codigo;
@@ -377,9 +382,10 @@
     if (!a) return null;
     if (a.sujeitaFatorR) {
       var opts = el.querySelector('.fatorR').options;
-      opts[0].textContent = 'Menor que 28% (Anexo ' + a.anexoSemFatorR + ')';
-      opts[1].textContent = '28% ou mais (Anexo ' + a.anexoComFatorR + ')';
-      return el.querySelector('.fatorR').value === '1' ? a.anexoComFatorR : a.anexoSemFatorR;
+      opts[1].textContent = 'Menor que 28% (Anexo ' + a.anexoSemFatorR + ')';
+      opts[2].textContent = '28% ou mais (Anexo ' + a.anexoComFatorR + ')';
+      var fr = el.querySelector('.fatorR').value;
+      return fr === '1' ? a.anexoComFatorR : fr === '0' ? a.anexoSemFatorR : null;
     }
     return a.anexoSemFatorR || null;
   }
@@ -391,6 +397,8 @@
     var icone = el.querySelector('.info-aliq');
     var tip = el.querySelector('.info-tip');
     var anexo = anexoDoItem(el);
+    var ativ = atividadeDoItem(el);
+    el.querySelector('.descAtividade').textContent = ativ ? ativ.descricao : '';
     var ano = Number(($('data').value || '').slice(0, 4));
     var linha = anexo && TABELA_1A_FAIXA[anexo] && TABELA_1A_FAIXA[anexo][ano === 2028 ? 2027 : ano];
     el.querySelector('.pCBSSN').value = linha ? linha[0] : '';
@@ -399,6 +407,7 @@
     if (!linha) {
       var a = atividadeDoItem(el);
       tip.textContent = !a ? 'Escolha a atividade para ver as alíquotas usadas.'
+        : a.sujeitaFatorR && !el.querySelector('.fatorR').value ? 'Informe o fator "r" para ver as alíquotas usadas.'
         : !anexo ? 'Atividade sem anexo do Simples: não há alíquota de IBS e CBS.'
         : 'Não há alíquota de 1ª faixa do Anexo ' + anexo + ' para ' + (ano || 'esta data') +
           ' (a tabela oficial vai de 2027 a 2033).';
@@ -409,6 +418,12 @@
       '1ª faixa do Anexo ' + esc(anexo) + ' em ' + ano + ' (Resolução CGSN nº 190/2026).';
   }
   function carregarClassTribs() {
+    if (!$('data').value || !$('tpDoc').value) {
+      classTribs = {};
+      classTribLista = [];
+      itensEl.querySelectorAll('.cClassTrib').forEach(descreverClassTrib);
+      return Promise.resolve();
+    }
     return getJSON(API + 'simples-nacional/classificacoes?data=' + encodeURIComponent($('data').value) +
                    '&tpDoc=' + encodeURIComponent($('tpDoc').value))
       .then(function (lista) {
@@ -538,7 +553,7 @@
       itens: []
     };
     if (req.CRT === '3') req.tpRegimeIBSCBS = '2';
-    if ($('tpEnteGov').value) req.tpEnteGov = $('tpEnteGov').value;
+    if ($('tpEnteGov').value && $('tpEnteGov').value !== '0') req.tpEnteGov = $('tpEnteGov').value;
     itensEl.querySelectorAll('.item').forEach(function (el, i) {
       var item = {
         numero: i + 1,
@@ -647,10 +662,15 @@
     ev.preventDefault();
     var erro = $('erroGeral');
     erro.hidden = true;
+    var faltando = [['data', 'Data do fato gerador'], ['tpDoc', 'Documento fiscal'], ['crt', 'Regime tributário (CRT)']]
+      .filter(function (c) { return !$(c[0]).value; }).map(function (c) { return c[1]; });
+    if (faltando.length) {
+      erro.innerHTML = '<b>Preencha os campos obrigatórios:</b> ' + esc(faltando.join(', ')) + '.';
+      erro.hidden = false;
+      return;
+    }
     var req = montarRequisicao();
     var primeiro = req.itens[0] || {};
-    if (primeiro.cAtivSN) store('cAtivSN', primeiro.cAtivSN);
-    store('tpDoc', req.tpDoc); store('crt', req.CRT);
 
     var btn = $('calcular');
     btn.disabled = true; btn.textContent = 'Calculando...';
@@ -674,9 +694,6 @@
   }
 
   // ---------- início ----------
-  $('data').value = hojeOuMinimo();
-  if (store('tpDoc')) $('tpDoc').value = store('tpDoc');
-  if (store('crt')) $('crt').value = store('crt');
   $('data').addEventListener('change', function () { carregarAtividades(); carregarClassTribs(); });
   $('tpDoc').addEventListener('change', function () { carregarAtividades(); carregarClassTribs(); });
   $('addItem').addEventListener('click', adicionarItem);
@@ -687,6 +704,21 @@
   getJSON('versao').then(function (v) {
     $('versao').textContent = 'Base de dados ' + v.versaoDb + ' (' + v.dataVersaoDb + ') · aplicação ' + v.versaoApp;
   }).catch(function () { $('versao').textContent = 'Versão da base indisponível'; });
+
+  // Aviso de base de regras desatualizada: compara SÓ o banco (versão e data) com a instalação online da
+  // Receita. A versão da aplicação não é comparada: o endpoint remoto é o da calculadora do regime regular,
+  // que tem numeração própria. Sem internet no servidor a consulta falha e o aviso simplesmente não aparece.
+  function dataBr(iso) { var p = String(iso || '').split('-'); return p.length === 3 ? p[2] + '/' + p[1] + '/' + p[0] : iso; }
+  getJSON('versao/status').then(function (s) {
+    if (!s || !s.versaoDbRemota || !s.versaoDbLocal) return;            // consulta remota falhou
+    var atrasado = s.versaoDbLocal < s.versaoDbRemota ||                  // ex.: "V0073" < "V0075"
+      (s.versaoDbLocal === s.versaoDbRemota && !s.dataDbAtualizada && s.dataDbLocal < s.dataDbRemota);
+    if (!atrasado) return;
+    $('avisoBase').innerHTML = '<div><b>Base de regras desatualizada.</b> Esta calculadora usa a ' +
+      esc(s.versaoDbLocal) + ' (' + esc(dataBr(s.dataDbLocal)) + ') e a Receita já publicou a ' +
+      esc(s.versaoDbRemota) + ' (' + esc(dataBr(s.dataDbRemota)) + '). Avise o TI para atualizar.</div>';
+    $('avisoBase').hidden = false;
+  }).catch(function () { /* perfil sem o endpoint ou servidor sem internet: sem aviso */ });
 })();
 </script>
 </body>
