@@ -8,7 +8,6 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=Montserrat:wght@600;700;800&display=swap" rel="stylesheet">
 <style>
-  /* Identidade visual Greentax (cores e fontes do site greentaxcontabilidade.com.br). */
   :root {
     --verde-900: #0b3f21; --verde-800: #114e2a; --verde-700: #166936; --verde-400: #509f41;
     --verde-100: #e4efe3; --verde-050: #f2f7f1;
@@ -93,6 +92,9 @@
   .combo-seta:hover, button.link:hover, button.explicar:hover { background: none; }
   button.link { border: 0; background: none; color: var(--err); padding: 2px 6px; font-size: 13px; }
   button:disabled { opacity: .6; cursor: wait; }
+  .label-acao { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 5px; }
+  .label-acao label { margin-bottom: 0; }
+  button.mini { padding: 1px 10px; font-size: 12px; }
   .actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 4px; }
   .msg { padding: 12px 14px; margin-top: 14px; border-left: 4px solid currentColor; }
   .msg.err { background: var(--err-bg); color: var(--err); }
@@ -158,8 +160,11 @@
       <h2>Dados da operação</h2>
       <div class="grid">
         <div>
-          <label for="data">Data do fato gerador</label>
-          <input type="date" id="data" required>
+          <div class="label-acao">
+            <label for="data">Data do fato gerador</label>
+            <button type="button" class="mini" id="hoje" title="Preencher com a data de hoje">Hoje</button>
+          </div>
+          <input type="date" id="data" value="2027-01-01" required>
           <div class="hint">Cálculo disponível a partir de 01/01/2027.</div>
         </div>
         <div>
@@ -296,8 +301,7 @@
   var atividades = [];
   var classTribs = {};
 
-  // ---------- utilidades ----------
-  // Aceita "1.234,56", "1234,56" ou "1234.56" e devolve "1234.56" (ou "" se vazio).
+
   function paraDecimal(txt) {
     var s = String(txt || '').trim().replace(/\s|R\$|%/g, '');
     if (!s) return '';
@@ -320,7 +324,6 @@
     });
   }
 
-  // ---------- carga de listas ----------
   function carregarAtividades() {
     if (!$('data').value || !$('tpDoc').value) {
       atividades = [];
@@ -352,11 +355,6 @@
     aplicarAliquotaPadrao(sel.closest('.item'));
   }
 
-  // ---------- alíquotas da 1ª faixa ----------
-  // Alíquotas efetivas de CBS e IBS da 1ª faixa de receita bruta, por Anexo e ano, em pontos percentuais:
-  // [CBS, IBS]. Fonte: tabela "Alíquotas Efetivas do Simples Nacional — 1ª faixa" da calculadora da
-  // Receita (piloto-cbs.tributos.gov.br), conforme a Resolução CGSN nº 190/2026. 2027 vale também para 2028.
-  // Na 1ª faixa a efetiva é a nominal × repartição; empresas em outras faixas têm alíquota maior (PGDAS-D).
   var TABELA_1A_FAIXA = {
     I:   { 2027: ['0.6132', '0.0068'],    2029: ['0.6200', '0.1360'],  2030: ['0.6200', '0.2720'],
            2031: ['0.6200', '0.4080'],    2032: ['0.6200', '0.5440'],  2033: ['0.6200', '1.3600'] },
@@ -374,7 +372,6 @@
     for (var i = 0; i < atividades.length; i++) if (atividades[i].codigo === cod) return atividades[i];
     return null;
   }
-  // Anexo usado pela atividade; nas sujeitas ao fator "r" depende da escolha do usuário.
   function anexoDoItem(el) {
     var a = atividadeDoItem(el);
     var campo = el.querySelector('.campoFatorR');
@@ -390,8 +387,7 @@
     return a.anexoSemFatorR || null;
   }
   function comVirgula(v) { return v.replace('.', ','); }
-  // Define as alíquotas de IBS/CBS do item (campos ocultos) pela 1ª faixa do anexo/ano
-  // e escreve no "i" ao lado da atividade quais alíquotas serão usadas.
+
   function aplicarAliquotaPadrao(el) {
     if (!el) return;
     var icone = el.querySelector('.info-aliq');
@@ -442,8 +438,6 @@
     campo.querySelector('.campoNcm').hidden = !(c && (c.nomenclatura === 'NCM' || c.nomenclatura === 'EXCECAO_NCM'));
   }
 
-  // ---------- lista de cClassTrib ----------
-  // Ao abrir, mostra TODOS os códigos (o atual destacado); ao digitar, filtra por código ou descrição.
   var classTribLista = [];
   function semAcento(s) { return String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase(); }
   function ligarComboClassTrib(inp) {
@@ -542,7 +536,6 @@
     renumerar();
   }
 
-  // ---------- cálculo ----------
   function montarRequisicao() {
     var req = {
       id: 'tela-' + Date.now(),
@@ -580,7 +573,6 @@
         explicar + '</li>';
     }).join('') + '</ul>';
   }
-  // Explicação de um código VSN-, buscada só quando o usuário pede (e guardada para não buscar de novo).
   var explicacoes = {};
   function buscarExplicacao(codigo) {
     if (!explicacoes[codigo]) {
@@ -694,6 +686,11 @@
   }
 
   // ---------- início ----------
+  $('hoje').addEventListener('click', function () {
+    var d = new Date();
+    $('data').value = new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+    $('data').dispatchEvent(new Event('change'));
+  });
   $('data').addEventListener('change', function () { carregarAtividades(); carregarClassTribs(); });
   $('tpDoc').addEventListener('change', function () { carregarAtividades(); carregarClassTribs(); });
   $('addItem').addEventListener('click', adicionarItem);
@@ -705,9 +702,6 @@
     $('versao').textContent = 'Base de dados ' + v.versaoDb + ' (' + v.dataVersaoDb + ') · aplicação ' + v.versaoApp;
   }).catch(function () { $('versao').textContent = 'Versão da base indisponível'; });
 
-  // Aviso de base de regras desatualizada: compara SÓ o banco (versão e data) com a instalação online da
-  // Receita. A versão da aplicação não é comparada: o endpoint remoto é o da calculadora do regime regular,
-  // que tem numeração própria. Sem internet no servidor a consulta falha e o aviso simplesmente não aparece.
   function dataBr(iso) { var p = String(iso || '').split('-'); return p.length === 3 ? p[2] + '/' + p[1] + '/' + p[0] : iso; }
   getJSON('versao/status').then(function (s) {
     if (!s || !s.versaoDbRemota || !s.versaoDbLocal) return;            // consulta remota falhou
