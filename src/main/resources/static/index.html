@@ -82,7 +82,12 @@
                display: grid; gap: 14px; grid-template-columns: 2fr 1fr 1fr; align-items: start; }
   @media (max-width: 900px) { .campoAliq { grid-template-columns: 1fr 1fr; } .campoAliq > :first-child { grid-column: 1 / -1; } }
   @media (max-width: 520px) { .campoAliq { grid-template-columns: 1fr; } }
-  .hint.alerta { color: var(--warn); }
+  .campoSemRedist { grid-column: 2 / -1; display: grid; gap: 14px; grid-template-columns: 1fr 1fr; }
+  .campoSemRedist .hint { grid-column: 1 / -1; margin-top: -8px; }
+  @media (max-width: 900px) { .campoSemRedist { grid-column: 1 / -1; } }
+  .campoIss { margin-top: 12px; display: grid; gap: 14px; grid-template-columns: repeat(3, 1fr); }
+  @media (max-width: 900px) { .campoIss { grid-template-columns: 1fr; } }
+  .campoNbs { margin-top: 10px; }
   .item { border: 1px solid var(--line); background: var(--papel-2); padding: 14px; margin-bottom: 14px; }
   .item-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
   .item-head strong { font: 600 14px var(--fonte-titulo); color: var(--verde-800); }
@@ -178,9 +183,35 @@
             <option value="">Selecione...</option>
             <option value="55">55 - NF-e</option>
             <option value="65">65 - NFC-e</option>
+            <option value="91">91 - NFS-e</option>
           </select>
         </div>
-        <div>
+        <div class="soNfse" hidden>
+          <label for="opSimpNac">Situação no Simples Nacional</label>
+          <select id="opSimpNac">
+            <option value="3">3 - ME/EPP optante</option>
+            <option value="2">2 - MEI</option>
+            <option value="4">4 - Opção pelo Simples pendente</option>
+            <option value="1">1 - Não optante</option>
+          </select>
+        </div>
+        <div class="soNfse soNfseOptante" hidden>
+          <label for="regApIBSCBSSN">Apuração do IBS e da CBS</label>
+          <select id="regApIBSCBSSN">
+            <option value="1">1 - IBS e CBS pelo Simples</option>
+            <option value="2">2 - CBS pelo Simples, IBS pelo regime regular</option>
+            <option value="3">3 - IBS e CBS pelo regime regular</option>
+          </select>
+        </div>
+        <div class="soNfse soNfseOptante" hidden>
+          <label for="regApTribSN">Apuração dos tributos e do ISS</label>
+          <select id="regApTribSN">
+            <option value="1">1 - Federais e ISS pelo Simples</option>
+            <option value="2">2 - Federais pelo Simples, ISS fora dele</option>
+            <option value="3">3 - Federais e ISS fora do Simples</option>
+          </select>
+        </div>
+        <div class="soNfe">
           <label for="crt">Regime tributário do emitente (CRT)</label>
           <select id="crt">
             <option value="">Selecione...</option>
@@ -280,15 +311,49 @@
           <input class="ncm" inputmode="numeric" maxlength="10" placeholder="8 dígitos, ex.: 10062010">
           <div class="hint">Este cClassTrib só vale para os produtos listados no anexo da LC 214/2025.</div>
         </div>
+        <div class="campoNbs" hidden>
+          <label>NBS do serviço <span class="obrig">(obrigatório para este cClassTrib)</span></label>
+          <input class="nbs" inputmode="numeric" maxlength="12" placeholder="9 dígitos, ex.: 122011000">
+          <div class="hint">Código da Nomenclatura Brasileira de Serviços.</div>
+        </div>
       </div>
       <div>
         <label>Base de cálculo (R$)</label>
         <input class="baseCalculo" inputmode="decimal" placeholder="0,00">
-        <div class="hint">Sem o Imposto Seletivo</div>
+        <div class="hint hintBase">Sem o Imposto Seletivo</div>
       </div>
-      <div>
+      <div class="soNfe">
         <label title="Imposto Seletivo">Imp. Seletivo (R$)</label>
         <input class="valorIS" inputmode="decimal" placeholder="0,00">
+      </div>
+    </div>
+    <div class="campoIss soNfse" hidden>
+      <div>
+        <label>Tributação do ISS</label>
+        <select class="tribISSQN">
+          <option value="1">1 - Operação tributável</option>
+          <option value="2">2 - Imunidade</option>
+          <option value="3">3 - Exportação de serviço</option>
+          <option value="4">4 - Não incidência</option>
+        </select>
+      </div>
+      <div class="campoRetIss">
+        <label>Retenção do ISS</label>
+        <select class="tpRetISSQN">
+          <option value="1">1 - Não retido</option>
+          <option value="2">2 - Retido pelo tomador</option>
+          <option value="3">3 - Retido pelo intermediário</option>
+        </select>
+      </div>
+      <div class="campoBenefMun" hidden>
+        <label>Benefício municipal do ISS</label>
+        <select class="tpBM">
+          <option value="">Nenhum</option>
+          <option value="1">1 - Isenção</option>
+          <option value="2">2 - Redução da base em %</option>
+          <option value="3">3 - Redução da base em R$</option>
+          <option value="4">4 - Alíquota diferenciada</option>
+        </select>
       </div>
     </div>
     <!-- Alíquotas da 1ª faixa, preenchidas automaticamente (ver o "i" ao lado da atividade). -->
@@ -301,7 +366,6 @@
           <option value="faixa1">1ª faixa do Simples (automática)</option>
           <option value="empresa">Informar as alíquotas da empresa</option>
         </select>
-        <div class="hint descOrigemAliq"></div>
       </div>
       <div class="campoAliqEmpresa" hidden>
         <label>IBS (%)</label>
@@ -310,6 +374,18 @@
       <div class="campoAliqEmpresa" hidden>
         <label>CBS (%)</label>
         <input class="pCBSEmpresa" inputmode="decimal" maxlength="40">
+      </div>
+      <div class="campoSemRedist" hidden>
+        <div>
+          <label>IBS sem redistribuição do ISS (%)</label>
+          <input class="pIBSSemRedist" inputmode="decimal" maxlength="40" placeholder="opcional">
+        </div>
+        <div>
+          <label>CBS sem redistribuição do ISS (%)</label>
+          <input class="pCBSSemRedist" inputmode="decimal" maxlength="40" placeholder="opcional">
+        </div>
+        <div class="hint">Usadas quando o ISS fica fora do cálculo do Simples (ISS retido, imunidade, exportação,
+          isenção municipal). Em branco, valem as alíquotas acima.</div>
       </div>
     </div>
   </div>
@@ -411,6 +487,34 @@
   }
   function comVirgula(v) { return v.replace('.', ','); }
 
+  // ---------- NFS-e ----------
+  var ANEXOS_COM_ISS = ['III', 'IV', 'V'];
+  // Só os subitens 7.02 e 7.05 (atividades 12 e 13) admitem benefício municipal do ISS (regra E0536).
+  var ATIVIDADES_BENEFICIO_MUNICIPAL = ['12', '13'];
+  function ehNfse() { return $('tpDoc').value === '91'; }
+  // Mostra os campos do documento escolhido: NFS-e (opSimpNac, ISS, NBS, 1 item) ou NF-e/NFC-e (CRT, IS).
+  function ajustarDocumento() {
+    var nfse = ehNfse();
+    document.querySelectorAll('.soNfse').forEach(function (c) { c.hidden = !nfse; });
+    document.querySelectorAll('.soNfe').forEach(function (c) { c.hidden = nfse; });
+    var optante = ['3', '4'].indexOf($('opSimpNac').value) >= 0;
+    document.querySelectorAll('.soNfseOptante').forEach(function (c) { c.hidden = !nfse || !optante; });
+    if (nfse) {
+      // A NFS-e tem exatamente 1 item (VSN-034).
+      var itens = itensEl.querySelectorAll('.item');
+      for (var i = 1; i < itens.length; i++) itens[i].remove();
+    }
+    $('addItem').hidden = nfse;
+    itensEl.querySelectorAll('.item').forEach(function (el) {
+      el.querySelector('.hintBase').textContent = nfse
+        ? 'Valor do serviço menos descontos incondicionais' : 'Sem o Imposto Seletivo';
+      el.querySelector('.campoRetIss').hidden = el.querySelector('.tribISSQN').value !== '1';
+      descreverClassTrib(el.querySelector('.cClassTrib'));
+      aplicarAliquotaPadrao(el);
+    });
+    renumerar();
+  }
+
   function aplicarAliquotaPadrao(el) {
     if (!el) return;
     var icone = el.querySelector('.info-aliq');
@@ -428,9 +532,9 @@
     el.querySelectorAll('.campoAliqEmpresa').forEach(function (c) { c.hidden = !daEmpresa; });
     el.querySelector('.pIBSEmpresa').placeholder = linha ? 'ex.: ' + comVirgula(linha[1]) : 'ex.: 0,0102';
     el.querySelector('.pCBSEmpresa').placeholder = linha ? 'ex.: ' + comVirgula(linha[0]) : 'ex.: 0,9258';
-    var desc = el.querySelector('.descOrigemAliq');
-    desc.classList.toggle('alerta', !daEmpresa);
-    desc.textContent = daEmpresa
+    // NFS-e: par sem redistribuição do ISS (anexos III a V) e benefício municipal (atividades 12 e 13).
+    el.querySelector('.campoSemRedist').hidden = !(ehNfse() && daEmpresa && ANEXOS_COM_ISS.indexOf(anexo) >= 0);
+    el.querySelector('.campoBenefMun').hidden = !(ehNfse() && ativ && ATIVIDADES_BENEFICIO_MUNICIPAL.indexOf(ativ.codigo) >= 0);
     if (daEmpresa) {
       var ibsInf = el.querySelector('.pIBSEmpresa').value.trim();
       var cbsInf = el.querySelector('.pCBSEmpresa').value.trim();
@@ -479,6 +583,9 @@
       c ? c.descricao + (c.tpRBSNDescricao ? ' — ' + c.tpRBSNDescricao : '') : '';
     // Mesma regra do cálculo: NCM e EXCECAO_NCM exigem o NCM do produto neste documento.
     campo.querySelector('.campoNcm').hidden = !(c && (c.nomenclatura === 'NCM' || c.nomenclatura === 'EXCECAO_NCM'));
+    // Na NFS-e, NBS e EXCECAO_NBS exigem a NBS; MISTO exige NCM ou NBS (aqui, a NBS do serviço).
+    campo.querySelector('.campoNbs').hidden = !(ehNfse() && c &&
+      ['NBS', 'EXCECAO_NBS', 'MISTO'].indexOf(c.nomenclatura) >= 0);
   }
 
   var classTribLista = [];
@@ -557,6 +664,10 @@
     if (el.querySelector('.campoNcm').hidden) return '';
     return el.querySelector('.ncm').value.replace(/[.\s-]/g, '');
   }
+  function nbsDoItem(el) {
+    if (el.querySelector('.campoNbs').hidden) return '';
+    return el.querySelector('.nbs').value.replace(/[.\s-]/g, '');
+  }
 
   // ---------- itens ----------
   function renumerar() {
@@ -581,9 +692,11 @@
     var ct = el.querySelector('.cClassTrib');
     ligarComboClassTrib(ct);
     el.querySelector('.remover').addEventListener('click', function () { el.remove(); renumerar(); });
+    el.querySelector('.tribISSQN').addEventListener('change', function () {
+      el.querySelector('.campoRetIss').hidden = this.value !== '1';
+    });
     itensEl.appendChild(el);
-    descreverClassTrib(ct);
-    renumerar();
+    ajustarDocumento();
   }
 
   function montarRequisicao() {
@@ -619,16 +732,81 @@
     });
     return req;
   }
+  // NFS-e (cálculo não assistido): regime no vocabulário da DPS, ISS no item e alíquotas por anexo.
+  function montarRequisicaoNfse() {
+    var el = itensEl.querySelector('.item');
+    var req = {
+      id: 'tela-' + Date.now(),
+      versao: '3.0.0',
+      data: $('data').value,
+      tpDoc: '91',
+      opSimpNac: $('opSimpNac').value,
+      itens: []
+    };
+    if (['3', '4'].indexOf(req.opSimpNac) >= 0) {
+      req.regApIBSCBSSN = $('regApIBSCBSSN').value;
+      req.regApTribSN = $('regApTribSN').value;
+    }
+    if ($('tpEnteGov').value && $('tpEnteGov').value !== '0') req.tpEnteGov = $('tpEnteGov').value;
+
+    var item = {
+      numero: 1,
+      cAtivSN: el.querySelector('.cAtivSN').value,
+      cClassTrib: el.querySelector('.cClassTrib').value.trim(),
+      baseCalculo: paraDecimal(el.querySelector('.baseCalculo').value),
+      tribISSQN: el.querySelector('.tribISSQN').value
+    };
+    if (item.tribISSQN === '1') item.tpRetISSQN = el.querySelector('.tpRetISSQN').value;
+    if (!el.querySelector('.campoBenefMun').hidden && el.querySelector('.tpBM').value) {
+      item.tpBM = el.querySelector('.tpBM').value;
+    }
+    var ncm = ncmDoItem(el), nbs = nbsDoItem(el);
+    if (ncm) item.ncm = ncm;
+    if (nbs) item.nbs = nbs;
+    req.itens.push(item);
+
+    // Linha de alíquotas: só o anexo do item. Na 1ª faixa o ISS não passa do teto, então o par
+    // sem redistribuição é igual ao com (evita o aviso de par ausente).
+    var anexo = anexoDoItem(el);
+    var daEmpresa = el.querySelector('.origemAliq').value === 'empresa';
+    var pIBS = paraDecimal(el.querySelector(daEmpresa ? '.pIBSEmpresa' : '.pIBSSN').value);
+    var pCBS = paraDecimal(el.querySelector(daEmpresa ? '.pCBSEmpresa' : '.pCBSSN').value);
+    var aliq = {};
+    var ativ = atividadeDoItem(el);
+    if (ativ && ativ.sujeitaFatorR && el.querySelector('.fatorR').value) {
+      aliq.fatorR = el.querySelector('.fatorR').value === '1';
+    }
+    if (anexo && (pIBS || pCBS)) {
+      var par = { pCBSSN: pCBS || null, pIBSSN: pIBS || null };
+      if (ANEXOS_COM_ISS.indexOf(anexo) >= 0) {
+        var semIBS = paraDecimal(el.querySelector('.pIBSSemRedist').value);
+        var semCBS = paraDecimal(el.querySelector('.pCBSSemRedist').value);
+        if (!daEmpresa) par.semRedistribuicaoISS = { pCBSSN: par.pCBSSN, pIBSSN: par.pIBSSN };
+        else if (semIBS && semCBS) par.semRedistribuicaoISS = { pCBSSN: semCBS, pIBSSN: semIBS };
+      }
+      aliq['anexo' + anexo] = par;
+    }
+    req.aliquotasEfetivas = aliq;
+    origemAliquotas[1] = daEmpresa ? 'Alíquotas informadas pela empresa'
+      : pIBS ? 'Alíquotas da 1ª faixa' + (anexo ? ' do Anexo ' + anexo : '') : '';
+    return req;
+  }
   var origemAliquotas = {};
   // Itens com "alíquotas da empresa" sem IBS ou CBS válidos.
   function aliquotasEmpresaFaltando() {
     var faltando = [];
     itensEl.querySelectorAll('.item').forEach(function (el, i) {
       if (el.querySelector('.origemAliq').value !== 'empresa') return;
-      var ok = ['.pIBSEmpresa', '.pCBSEmpresa'].every(function (s) {
+      function valida(s) {
         var v = paraDecimal(el.querySelector(s).value);
         return v !== '' && !isNaN(Number(v)) && Number(v) >= 0 && Number(v) < 100;
-      });
+      }
+      var ok = valida('.pIBSEmpresa') && valida('.pCBSEmpresa');
+      // Par sem redistribuição (NFS-e): opcional, mas IBS e CBS juntos.
+      if (ok && !el.querySelector('.campoSemRedist').hidden) {
+        var algum = el.querySelector('.pIBSSemRedist').value.trim() || el.querySelector('.pCBSSemRedist').value.trim();
+        if (algum) ok = valida('.pIBSSemRedist') && valida('.pCBSSemRedist');
+      }
       if (!ok) faltando.push(i + 1);
     });
     return faltando;
@@ -681,6 +859,14 @@
     INCONSISTENCIA_ENTRADA: ['Dados inválidos', 'b-err'],
     FALHA_TECNICA: ['Falha técnica', 'b-err']
   };
+  var REGRA_PAR = {
+    PADRAO: 'Par com redistribuição do ISS',
+    ISS_FORA_DO_SIMPLES: 'Par sem redistribuição do ISS (ISS fora do Simples)',
+    ATIVIDADE_SEM_ISS: 'Par sem redistribuição do ISS (atividade sem ISS no Simples)',
+    ISS_NAO_INCIDE: 'Par sem redistribuição do ISS (imunidade, exportação ou não incidência)',
+    ISENCAO_MUNICIPAL: 'Par sem redistribuição do ISS (isenção municipal)',
+    ISS_RETIDO: 'Par sem redistribuição do ISS (ISS retido)'
+  };
   function mostrarResultado(res) {
     var t = res.total || {};
     var tot = [
@@ -695,13 +881,21 @@
       return '<div class="tot' + (x[2] ? ' main' : '') + '"><span>' + x[0] + '</span><b>' + moeda(x[1]) + '</b></div>';
     }).join('');
 
+    // NFS-e: qual par de alíquotas a API escolheu e por quê, e os avisos da escolha.
+    var resolucao = {};
+    var avisosGerais = (res.resolucaoAliquotas && res.resolucaoAliquotas.avisos) || [];
+    ((res.resolucaoAliquotas && res.resolucaoAliquotas.itens) || []).forEach(function (r) { resolucao[r.numero] = r; });
+
     var html = '';
     (res.objetos || []).forEach(function (o) {
       var c = o.tribCalc || {};
       var s = SITUACAO[o.estadoItem] || [o.estadoItem, 'b-warn'];
+      var r = resolucao[o.nObj] || {};
+      var par = c.pIBSSN != null && REGRA_PAR[r.regraAliquota];
       html += '<tr><td>' + esc(o.nObj) + '</td><td><span class="badge ' + s[1] + '">' + esc(s[0]) + '</span>' +
         (c.tpRBSNDescricao ? '<div class="hint">' + esc(c.tpRBSNDescricao) + '</div>' : '') +
         (c.pIBSSN != null && origemAliquotas[o.nObj] ? '<div class="hint">' + esc(origemAliquotas[o.nObj]) + '</div>' : '') +
+        (par ? '<div class="hint">' + esc(par) + '</div>' : '') +
         '</td>' +
         '<td>' + moeda(c.vRBSNitem) + '</td><td>' + moeda(c.vBC) + '</td>' +
         '<td>' + perc(c.pIBSSN) + '</td><td>' + moeda(c.vIBSSN) + '</td>' +
@@ -710,6 +904,9 @@
       if (o.motivoEstado && o.motivoEstado.descricao) {
         html += '<tr class="motivo-item"><td colspan="10">Motivo: ' + esc(o.motivoEstado.descricao) + '</td></tr>';
       }
+      (r.avisos || []).concat(avisosGerais).forEach(function (a) {
+        html += '<tr class="motivo-item"><td colspan="10">Aviso: ' + esc(a) + '</td></tr>';
+      });
       var mem = memoriaCalculo(c.memoriaCalculo);
       if (mem) html += '<tr class="memoria-item"><td colspan="10">' + mem + '</td></tr>';
       if (o.erros && o.erros.length) {
@@ -724,7 +921,10 @@
     ev.preventDefault();
     var erro = $('erroGeral');
     erro.hidden = true;
-    var faltando = [['data', 'Data do fato gerador'], ['tpDoc', 'Documento fiscal'], ['crt', 'Regime tributário (CRT)']]
+    $('resultado').hidden = true;  // não deixar à mostra o resultado de dados anteriores
+    var obrigatorios = [['data', 'Data do fato gerador'], ['tpDoc', 'Documento fiscal']];
+    if (!ehNfse()) obrigatorios.push(['crt', 'Regime tributário (CRT)']);
+    var faltando = obrigatorios
       .filter(function (c) { return !$(c[0]).value; }).map(function (c) { return c[1]; });
     if (faltando.length) {
       erro.innerHTML = '<b>Preencha os campos obrigatórios:</b> ' + esc(faltando.join(', ')) + '.';
@@ -734,17 +934,18 @@
     var semAliq = aliquotasEmpresaFaltando();
     if (semAliq.length) {
       erro.innerHTML = '<b>Informe as alíquotas de IBS e CBS da empresa</b> (em %, ex.: 0,9258) no' +
-        (semAliq.length > 1 ? 's itens ' : ' item ') + esc(semAliq.join(', ')) + '.';
+        (semAliq.length > 1 ? 's itens ' : ' item ') + esc(semAliq.join(', ')) + '.' +
+        (ehNfse() ? ' Se usar o par sem redistribuição do ISS, preencha o IBS e a CBS dele.' : '');
       erro.hidden = false;
       return;
     }
     origemAliquotas = {};
-    var req = montarRequisicao();
-    var primeiro = req.itens[0] || {};
+    var nfse = ehNfse();
+    var req = nfse ? montarRequisicaoNfse() : montarRequisicao();
 
     var btn = $('calcular');
     btn.disabled = true; btn.textContent = 'Calculando...';
-    fetch(API + 'observabilidade/simples-nacional', {
+    fetch(API + 'observabilidade/simples-nacional' + (nfse ? '/nao-assistido' : ''), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
       body: JSON.stringify(req)
@@ -770,7 +971,12 @@
     $('data').dispatchEvent(new Event('change'));
   });
   $('data').addEventListener('change', function () { carregarAtividades(); carregarClassTribs(); });
-  $('tpDoc').addEventListener('change', function () { carregarAtividades(); carregarClassTribs(); });
+  $('tpDoc').addEventListener('change', function () {
+    ajustarDocumento();
+    carregarAtividades();
+    carregarClassTribs();
+  });
+  $('opSimpNac').addEventListener('change', ajustarDocumento);
   $('addItem').addEventListener('click', adicionarItem);
   $('form').addEventListener('submit', calcular);
   adicionarItem();
