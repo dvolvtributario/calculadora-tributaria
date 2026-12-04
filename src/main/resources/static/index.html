@@ -78,6 +78,11 @@
   .info-tip b { color: #b9e0ae; font-weight: 600; }
   .info-aliq:hover .info-tip, .info-aliq:focus .info-tip { display: block; }
   .campoNcm .obrig { color: var(--warn); }
+  .campoAliq { margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--filete-forte);
+               display: grid; gap: 14px; grid-template-columns: 2fr 1fr 1fr; align-items: start; }
+  @media (max-width: 900px) { .campoAliq { grid-template-columns: 1fr 1fr; } .campoAliq > :first-child { grid-column: 1 / -1; } }
+  @media (max-width: 520px) { .campoAliq { grid-template-columns: 1fr; } }
+  .hint.alerta { color: var(--warn); }
   .item { border: 1px solid var(--line); background: var(--papel-2); padding: 14px; margin-bottom: 14px; }
   .item-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
   .item-head strong { font: 600 14px var(--fonte-titulo); color: var(--verde-800); }
@@ -289,6 +294,24 @@
     <!-- Alíquotas da 1ª faixa, preenchidas automaticamente (ver o "i" ao lado da atividade). -->
     <input type="hidden" class="pIBSSN">
     <input type="hidden" class="pCBSSN">
+    <div class="campoAliq">
+      <div>
+        <label>Alíquotas de IBS e CBS</label>
+        <select class="origemAliq">
+          <option value="faixa1">1ª faixa do Simples (automática)</option>
+          <option value="empresa">Informar as alíquotas da empresa</option>
+        </select>
+        <div class="hint descOrigemAliq"></div>
+      </div>
+      <div class="campoAliqEmpresa" hidden>
+        <label>IBS (%)</label>
+        <input class="pIBSEmpresa" inputmode="decimal" maxlength="40">
+      </div>
+      <div class="campoAliqEmpresa" hidden>
+        <label>CBS (%)</label>
+        <input class="pCBSEmpresa" inputmode="decimal" maxlength="40">
+      </div>
+    </div>
   </div>
 </template>
 
@@ -399,6 +422,26 @@
     var linha = anexo && TABELA_1A_FAIXA[anexo] && TABELA_1A_FAIXA[anexo][ano === 2028 ? 2027 : ano];
     el.querySelector('.pCBSSN').value = linha ? linha[0] : '';
     el.querySelector('.pIBSSN').value = linha ? linha[1] : '';
+
+    // Alíquotas informadas pela empresa: valem no lugar das da 1ª faixa.
+    var daEmpresa = el.querySelector('.origemAliq').value === 'empresa';
+    el.querySelectorAll('.campoAliqEmpresa').forEach(function (c) { c.hidden = !daEmpresa; });
+    el.querySelector('.pIBSEmpresa').placeholder = linha ? 'ex.: ' + comVirgula(linha[1]) : 'ex.: 0,0102';
+    el.querySelector('.pCBSEmpresa').placeholder = linha ? 'ex.: ' + comVirgula(linha[0]) : 'ex.: 0,9258';
+    var desc = el.querySelector('.descOrigemAliq');
+    desc.classList.toggle('alerta', !daEmpresa);
+    desc.textContent = daEmpresa
+    if (daEmpresa) {
+      var ibsInf = el.querySelector('.pIBSEmpresa').value.trim();
+      var cbsInf = el.querySelector('.pCBSEmpresa').value.trim();
+      icone.classList.toggle('sem', !ibsInf || !cbsInf);
+      tip.innerHTML = ibsInf && cbsInf
+        ? 'Alíquotas usadas no cálculo:<br>IBS <b>' + esc(ibsInf) + '%</b> · CBS <b>' + esc(cbsInf) + '%</b><br>' +
+          'Informadas pela empresa (PGDAS-D).'
+        : 'Informe as alíquotas de IBS e CBS da empresa abaixo.';
+      return;
+    }
+
     icone.classList.toggle('sem', !linha);
     if (!linha) {
       var a = atividadeDoItem(el);
@@ -527,6 +570,13 @@
     var el = $('tplItem').content.firstElementChild.cloneNode(true);
     el.querySelector('.cAtivSN').addEventListener('change', function () { aplicarAliquotaPadrao(el); });
     el.querySelector('.fatorR').addEventListener('change', function () { aplicarAliquotaPadrao(el); });
+    el.querySelector('.origemAliq').addEventListener('change', function () {
+      aplicarAliquotaPadrao(el);
+      if (this.value === 'empresa') el.querySelector('.pIBSEmpresa').focus();
+    });
+    ['.pIBSEmpresa', '.pCBSEmpresa'].forEach(function (s) {
+      el.querySelector(s).addEventListener('input', function () { aplicarAliquotaPadrao(el); });
+    });
     preencherAtividades(el.querySelector('.cAtivSN'));
     var ct = el.querySelector('.cClassTrib');
     ligarComboClassTrib(ct);
@@ -557,13 +607,31 @@
       };
       var ncm = ncmDoItem(el);
       if (ncm) item.ncm = ncm;
-      var pIBS = paraDecimal(el.querySelector('.pIBSSN').value);
-      var pCBS = paraDecimal(el.querySelector('.pCBSSN').value);
+      var daEmpresa = el.querySelector('.origemAliq').value === 'empresa';
+      var pIBS = paraDecimal(el.querySelector(daEmpresa ? '.pIBSEmpresa' : '.pIBSSN').value);
+      var pCBS = paraDecimal(el.querySelector(daEmpresa ? '.pCBSEmpresa' : '.pCBSSN').value);
       if (pIBS) item.pIBSSN = pIBS;
       if (pCBS) item.pCBSSN = pCBS;
+      var anexo = anexoDoItem(el);
+      origemAliquotas[i + 1] = daEmpresa ? 'Alíquotas informadas pela empresa'
+        : pIBS ? 'Alíquotas da 1ª faixa' + (anexo ? ' do Anexo ' + anexo : '') : '';
       req.itens.push(item);
     });
     return req;
+  }
+  var origemAliquotas = {};
+  // Itens com "alíquotas da empresa" sem IBS ou CBS válidos.
+  function aliquotasEmpresaFaltando() {
+    var faltando = [];
+    itensEl.querySelectorAll('.item').forEach(function (el, i) {
+      if (el.querySelector('.origemAliq').value !== 'empresa') return;
+      var ok = ['.pIBSEmpresa', '.pCBSEmpresa'].every(function (s) {
+        var v = paraDecimal(el.querySelector(s).value);
+        return v !== '' && !isNaN(Number(v)) && Number(v) >= 0 && Number(v) < 100;
+      });
+      if (!ok) faltando.push(i + 1);
+    });
+    return faltando;
   }
   function listaErros(erros) {
     return '<ul>' + (erros || []).map(function (e) {
@@ -632,7 +700,9 @@
       var c = o.tribCalc || {};
       var s = SITUACAO[o.estadoItem] || [o.estadoItem, 'b-warn'];
       html += '<tr><td>' + esc(o.nObj) + '</td><td><span class="badge ' + s[1] + '">' + esc(s[0]) + '</span>' +
-        (c.tpRBSNDescricao ? '<div class="hint">' + esc(c.tpRBSNDescricao) + '</div>' : '') + '</td>' +
+        (c.tpRBSNDescricao ? '<div class="hint">' + esc(c.tpRBSNDescricao) + '</div>' : '') +
+        (c.pIBSSN != null && origemAliquotas[o.nObj] ? '<div class="hint">' + esc(origemAliquotas[o.nObj]) + '</div>' : '') +
+        '</td>' +
         '<td>' + moeda(c.vRBSNitem) + '</td><td>' + moeda(c.vBC) + '</td>' +
         '<td>' + perc(c.pIBSSN) + '</td><td>' + moeda(c.vIBSSN) + '</td>' +
         '<td>' + perc(c.pCBSSN) + '</td><td>' + moeda(c.vCBSSN) + '</td>' +
@@ -661,6 +731,14 @@
       erro.hidden = false;
       return;
     }
+    var semAliq = aliquotasEmpresaFaltando();
+    if (semAliq.length) {
+      erro.innerHTML = '<b>Informe as alíquotas de IBS e CBS da empresa</b> (em %, ex.: 0,9258) no' +
+        (semAliq.length > 1 ? 's itens ' : ' item ') + esc(semAliq.join(', ')) + '.';
+      erro.hidden = false;
+      return;
+    }
+    origemAliquotas = {};
     var req = montarRequisicao();
     var primeiro = req.itens[0] || {};
 
