@@ -109,6 +109,15 @@
   .msg { padding: 12px 14px; margin-top: 14px; border-left: 4px solid currentColor; }
   .msg.err { background: var(--err-bg); color: var(--err); }
   .msg.warn { background: var(--warn-bg); color: var(--warn); border-left-color: var(--warn-line); }
+  .msg.ok { background: var(--ok-bg); color: var(--ok); }
+  .card-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;
+               margin-bottom: 14px; }
+  .card-head h2 { margin: 0; }
+  .importar { display: flex; align-items: center; gap: 10px; }
+  .importar .hint { margin: 0; }
+  #importInfo { margin: 0 0 14px; }
+  #importInfo p { margin: 0; }
+  body.arrastando main { outline: 3px dashed var(--verde-400); outline-offset: -6px; }
   .msg ul { margin: 6px 0 0; padding-left: 18px; }
   .totais { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
   .tot { border: 1px solid var(--line); background: var(--papel-2); padding: 12px 14px; }
@@ -167,7 +176,14 @@
 <main>
   <form id="form" novalidate>
     <section class="card">
-      <h2>Dados da operação</h2>
+      <div class="card-head">
+        <h2>Dados da operação</h2>
+        <div class="importar">
+          <button type="button" id="importarXml">Importar XML da nota</button>
+          <input type="file" id="arquivoXml" accept=".xml,text/xml,application/xml" hidden>
+        </div>
+      </div>
+      <div id="importInfo" hidden></div>
       <div class="grid">
         <div>
           <div class="label-acao">
@@ -963,6 +979,194 @@
       btn.disabled = false; btn.textContent = 'Calcular';
     });
   }
+
+  function nos(raiz, nome) { return raiz ? raiz.getElementsByTagNameNS('*', nome) : []; }
+  function txt(raiz, nomes) {
+    for (var i = 0; i < nomes.length; i++) {
+      var n = nos(raiz, nomes[i])[0];
+      if (n && n.textContent.trim()) return n.textContent.trim();
+    }
+    return '';
+  }
+  // Valores do XML vêm com ponto decimal; a conta é feita em centavos para não acumular erro.
+  function centavos(v) { var n = Number(v); return v && isFinite(n) ? Math.round(n * 100) : 0; }
+  function deCentavos(c) { return comVirgula((c / 100).toFixed(2)); }
+
+  function lerNfe(inf) {
+    var ide = nos(inf, 'ide')[0], emit = nos(inf, 'emit')[0];
+    var d = {
+      tipo: 'nfe', tpDoc: txt(ide, ['mod']), data: txt(ide, ['dhEmi', 'dEmi']).slice(0, 10),
+      crt: txt(emit, ['CRT']), tpEnteGov: txt(ide, ['tpEnteGov']),
+      numero: txt(ide, ['nNF']), emitente: txt(emit, ['xNome']), itens: []
+    };
+    Array.prototype.forEach.call(nos(inf, 'det'), function (det) {
+      var prod = nos(det, 'prod')[0];
+      var is = nos(det, 'IS')[0];
+      d.itens.push({
+        descricao: txt(prod, ['xProd']),
+        cAtivSN: txt(det, ['cAtivSN', 'cAtvSN']),
+        cClassTrib: txt(det, ['cClassTrib']),
+        ncm: txt(prod, ['NCM']),
+        // Base dos documentos com CRT: vProd + vFrete + vSeg + vOutro - vDesc, sem o IS.
+        base: centavos(txt(prod, ['vProd'])) + centavos(txt(prod, ['vFrete'])) + centavos(txt(prod, ['vSeg'])) +
+              centavos(txt(prod, ['vOutro'])) - centavos(txt(prod, ['vDesc'])),
+        vIS: is ? centavos(txt(is, ['vIS'])) : 0,
+        pIBSSN: txt(det, ['pIBSSN']), pCBSSN: txt(det, ['pCBSSN'])
+      });
+    });
+    return d;
+  }
+  function lerNfse(inf, doc) {
+    var d = {
+      tipo: 'nfse', tpDoc: '91', data: txt(inf, ['dCompet']) || txt(inf, ['dhEmi']).slice(0, 10),
+      opSimpNac: txt(inf, ['opSimpNac']), regApTribSN: txt(inf, ['regApTribSN']),
+      regApIBSCBSSN: txt(inf, ['regApIBSCBSSN']), tpEnteGov: txt(inf, ['tpEnteGov']),
+      numero: txt(doc, ['nNFSe']) || txt(inf, ['nDPS']),
+      emitente: txt(nos(inf, 'prest')[0], ['xNome']) || txt(nos(doc, 'emit')[0], ['xNome']), itens: []
+    };
+    // Base da NFS-e (vReceitaBrutaSN): vServ - descIncond - ajustes da base do profissional parceiro.
+    var base = centavos(txt(nos(inf, 'vServPrest')[0], ['vServ'])) -
+               centavos(txt(nos(inf, 'vDescCondIncond')[0], ['vDescIncond'])) -
+               centavos(txt(inf, ['vCalcAjusteBCIBSCBS'])) - centavos(txt(inf, ['vCalcAjusteBCISSQN']));
+    d.itens.push({
+      descricao: txt(inf, ['xDescServ']),
+      cAtivSN: txt(inf, ['cAtvSN', 'cAtivSN']),
+      cClassTrib: txt(inf, ['cClassTrib']),
+      nbs: txt(inf, ['cNBS']),
+      base: base,
+      tribISSQN: txt(inf, ['tribISSQN']), tpRetISSQN: txt(inf, ['tpRetISSQN']), tpBM: txt(inf, ['tpBM']),
+      // As alíquotas do Simples podem estar na DPS ou na NFS-e gerada (fora da infDPS).
+      pIBSSN: txt(doc, ['pIBSSN']), pCBSSN: txt(doc, ['pCBSSN'])
+    });
+    return d;
+  }
+  function lerXml(texto) {
+    var doc = new DOMParser().parseFromString(texto, 'application/xml');
+    if (doc.getElementsByTagName('parsererror').length) throw new Error('O arquivo não é um XML válido.');
+    var inf = nos(doc, 'infNFe')[0];
+    if (inf) {
+      var d = lerNfe(inf);
+      if (['55', '65'].indexOf(d.tpDoc) < 0) throw new Error('Modelo ' + (d.tpDoc || '?') + ' não é tratado pela tela (só NF-e 55 e NFC-e 65).');
+      if (!d.itens.length) throw new Error('A nota não tem itens (det).');
+      return d;
+    }
+    inf = nos(doc, 'infDPS')[0];
+    if (inf) return lerNfse(inf, doc);
+    throw new Error('Não encontrei uma NF-e, NFC-e ou NFS-e neste XML. Eventos (cancelamento, carta de correção) ' +
+                    'e outros documentos não são importados.');
+  }
+
+  // Escolhe a opção do select se ela existir; devolve false quando o valor do XML não está na lista.
+  function escolherOpcao(sel, valor) {
+    if (!valor) return false;
+    for (var i = 0; i < sel.options.length; i++) {
+      if (sel.options[i].value === valor) { sel.value = valor; return true; }
+    }
+    return false;
+  }
+  function preencherItemImportado(el, it, n, pend) {
+    var rotulo = 'Item ' + n + (it.descricao ? ' (' + it.descricao + ')' : '');
+    var cod = /^\d$/.test(it.cAtivSN) ? '0' + it.cAtivSN : it.cAtivSN;
+    if (!cod) pend.push(rotulo + ': o XML não traz a atividade do Simples (cAtivSN). Escolha a atividade.');
+    else if (!escolherOpcao(el.querySelector('.cAtivSN'), cod)) {
+      pend.push(rotulo + ': a atividade ' + cod + ' do XML não vale para esta data/documento. Escolha a atividade.');
+    }
+    var ct = el.querySelector('.cClassTrib');
+    ct.value = it.cClassTrib;
+    descreverClassTrib(ct);
+    if (!it.cClassTrib) pend.push(rotulo + ': o XML não traz a classificação tributária (cClassTrib).');
+    if (it.ncm) el.querySelector('.ncm').value = it.ncm;
+    if (it.nbs) el.querySelector('.nbs').value = it.nbs;
+    el.querySelector('.baseCalculo').value = deCentavos(it.base);
+    if (it.vIS) el.querySelector('.valorIS').value = deCentavos(it.vIS);
+    escolherOpcao(el.querySelector('.tribISSQN'), it.tribISSQN);
+    escolherOpcao(el.querySelector('.tpRetISSQN'), it.tpRetISSQN);
+    escolherOpcao(el.querySelector('.tpBM'), it.tpBM);
+    el.querySelector('.campoRetIss').hidden = el.querySelector('.tribISSQN').value !== '1';
+    if (it.pIBSSN && it.pCBSSN) {
+      // Alíquotas efetivas destacadas na nota: usar as da empresa no lugar da 1ª faixa.
+      el.querySelector('.origemAliq').value = 'empresa';
+      el.querySelector('.pIBSEmpresa').value = comVirgula(it.pIBSSN);
+      el.querySelector('.pCBSEmpresa').value = comVirgula(it.pCBSSN);
+    }
+    aplicarAliquotaPadrao(el);
+    var ativ = atividadeDoItem(el);
+    if (ativ && ativ.sujeitaFatorR) pend.push(rotulo + ': a atividade depende do fator "r", que não consta no XML. Informe-o.');
+  }
+  function aplicarImportacao(d) {
+    $('resultado').hidden = true;
+    $('erroGeral').hidden = true;
+    var pend = [];
+    $('data').value = d.data;
+    $('tpDoc').value = d.tpDoc;
+    if (d.tipo === 'nfe') {
+      if (!escolherOpcao($('crt'), d.crt)) {
+        $('crt').value = '';
+        pend.push('Regime tributário (CRT) ' + (d.crt ? d.crt + ' não é do Simples Nacional' : 'não consta no XML') + '.');
+      }
+    } else {
+      if (!escolherOpcao($('opSimpNac'), d.opSimpNac)) pend.push('Situação no Simples Nacional (opSimpNac) não consta no XML: confira.');
+      escolherOpcao($('regApIBSCBSSN'), d.regApIBSCBSSN || '1');
+      escolherOpcao($('regApTribSN'), d.regApTribSN || '1');
+      if (['3', '4'].indexOf($('opSimpNac').value) >= 0 && !d.regApIBSCBSSN) {
+        pend.push('Apuração do IBS e da CBS (regApIBSCBSSN) não consta no XML: ficou "pelo Simples". Confira.');
+      }
+    }
+    // Sem o grupo de compra governamental no XML, a operação não é compra governamental.
+    if (!escolherOpcao($('tpEnteGov'), d.tpEnteGov)) $('tpEnteGov').value = '0';
+    if (d.data && d.data < '2027-01-01') pend.push('A data do XML (' + dataBr(d.data) + ') é anterior a 01/01/2027: o cálculo só existe a partir dessa data.');
+
+    itensEl.innerHTML = '';
+    ajustarDocumento();
+    return Promise.all([carregarAtividades(), carregarClassTribs()]).then(function () {
+      d.itens.forEach(function (it, i) {
+        adicionarItem();
+        preencherItemImportado(itensEl.lastElementChild, it, i + 1, pend);
+      });
+      var info = $('importInfo');
+      var titulo = (d.tipo === 'nfe' ? (d.tpDoc === '65' ? 'NFC-e' : 'NF-e') : 'NFS-e') +
+        (d.numero ? ' nº ' + d.numero : '') + (d.emitente ? ' de ' + d.emitente : '') + ' importada: ' +
+        d.itens.length + (d.itens.length === 1 ? ' item.' : ' itens.');
+      info.className = 'msg ' + (pend.length ? 'warn' : 'ok');
+      info.innerHTML = '<p><b>' + esc(titulo) + '</b>' + (pend.length ? ' Revise antes de calcular:' : ' Confira os dados e calcule.') +
+        '</p>' + (pend.length ? '<ul>' + pend.map(function (p) { return '<li>' + esc(p) + '</li>'; }).join('') + '</ul>' : '');
+      info.hidden = false;
+    });
+  }
+  function importarArquivo(arquivo) {
+    if (!arquivo) return;
+    var info = $('importInfo');
+    arquivo.text().then(function (texto) {
+      return aplicarImportacao(lerXml(texto));
+    }).catch(function (e) {
+      info.className = 'msg err';
+      info.innerHTML = '<p><b>Não foi possível importar ' + esc(arquivo.name) + '.</b> ' + esc(e.message) + '</p>';
+      info.hidden = false;
+    });
+  }
+  $('importarXml').addEventListener('click', function () { $('arquivoXml').click(); });
+  $('arquivoXml').addEventListener('change', function () {
+    importarArquivo(this.files[0]);
+    this.value = '';  // permite importar o mesmo arquivo de novo
+  });
+  // Arrastar e soltar o XML em qualquer ponto da página.
+  var arrastos = 0;
+  function temArquivo(ev) { return ev.dataTransfer && Array.prototype.indexOf.call(ev.dataTransfer.types, 'Files') >= 0; }
+  document.addEventListener('dragenter', function (ev) {
+    if (!temArquivo(ev)) return;
+    arrastos++; document.body.classList.add('arrastando');
+  });
+  document.addEventListener('dragleave', function (ev) {
+    if (!temArquivo(ev)) return;
+    if (--arrastos <= 0) { arrastos = 0; document.body.classList.remove('arrastando'); }
+  });
+  document.addEventListener('dragover', function (ev) { if (temArquivo(ev)) ev.preventDefault(); });
+  document.addEventListener('drop', function (ev) {
+    if (!temArquivo(ev)) return;
+    ev.preventDefault();
+    arrastos = 0; document.body.classList.remove('arrastando');
+    importarArquivo(ev.dataTransfer.files[0]);
+  });
 
   // ---------- início ----------
   $('hoje').addEventListener('click', function () {
