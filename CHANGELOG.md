@@ -28,6 +28,13 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
   `aliquotasEfetivas`.
 - Importação de XML: as alíquotas da nota vão para a linha do Anexo de cada item. Itens do mesmo
   Anexo com alíquotas diferentes ficam com as do primeiro, com aviso.
+- Tela: botão "Detalhar base de cálculo" em cada item, nos moldes do simulador oficial. A janela traz
+  os campos da nota (NF-e/NFC-e: vProd, vFrete, vSeg, vOutro, vII, vIS, vDesc, PIS, COFINS, ICMS,
+  DIFAL, FCP, FCP UF destino e ICMS monofásico; NFS-e: vServ, desconto incondicional e ajustes do
+  profissional parceiro), marca a que base cada um pertence (Regular, IS, RBSN) e soma as bases. Com
+  o detalhamento confirmado, a base do item é a RBSN derivada e fica travada; as bases Regular e do
+  IS são só informativas. O que vai para a API não muda (`baseCalculo`).
+- Importação de XML: os valores da nota preenchem o detalhamento da base de cada item.
 
 ### Corrigido
 

@@ -112,6 +112,28 @@
   button.ref { border: 0; background: none; color: var(--accent); padding: 0; margin-top: 10px; font-size: 13px;
                text-decoration: underline; }
   button.ref:hover { background: none; }
+  button.detalhar { border: 0; background: none; color: var(--accent); padding: 0; margin-top: 4px; font-size: 12px;
+                    text-decoration: underline; }
+  button.detalhar:hover { background: none; }
+  .item input[readonly] { background: var(--papel-2); color: var(--tinta-600); border-color: var(--line); }
+  .baseComposicao { margin-top: 8px; font-size: 12px; color: var(--verde-800); }
+  dialog.dlg-base { border: 1px solid var(--line); border-top: 3px solid var(--verde-700); padding: 0;
+                    width: min(780px, calc(100vw - 32px)); color: var(--text); }
+  dialog.dlg-base::backdrop { background: rgba(20, 24, 26, .45); }
+  .dlg-corpo { padding: 18px 20px; max-height: calc(100vh - 140px); overflow-y: auto; }
+  .dlg-corpo h3 { margin: 0 0 4px; font: 600 18px/1.2 var(--fonte-titulo); color: var(--tinta-900); }
+  .campos-base td, .campos-base th { white-space: normal; vertical-align: middle; }
+  .campos-base th:nth-child(n+2), .campos-base td:nth-child(n+2) { text-align: center; }
+  .campos-base td:nth-child(2) { text-align: right; }
+  .campos-base tr.grupo td { font-weight: 700; color: var(--verde-800); background: var(--verde-050); text-align: left; }
+  .campos-base code { color: var(--muted); font-size: 12px; margin-left: 6px; }
+  .campos-base input { width: 150px; padding: 6px 8px; text-align: right; }
+  .campos-base input.invalido { border-color: var(--err); outline-color: var(--err); }
+  .marca { display: inline-block; padding: 1px 7px; font-size: 11px; font-weight: 700; letter-spacing: .04em;
+           background: var(--verde-100); color: var(--verde-800); border: 1px solid var(--verde-400); }
+  .dlg-totais { margin-top: 14px; }
+  .dlg-acoes { display: flex; justify-content: flex-end; gap: 10px; padding: 12px 20px;
+               border-top: 1px solid var(--line); background: var(--papel-2); }
   .campoIss { margin-top: 12px; display: grid; gap: 14px; grid-template-columns: repeat(3, 1fr); }
   @media (max-width: 900px) { .campoIss { grid-template-columns: 1fr; } }
   .campoNbs { margin-top: 10px; }
@@ -353,6 +375,31 @@
   </div>
 </footer>
 
+<dialog id="dlgBase" class="dlg-base" aria-labelledby="dlgBaseTitulo">
+  <div class="dlg-corpo">
+    <h3 id="dlgBaseTitulo">Base de cálculo detalhada</h3>
+    <div class="hint" id="dlgBaseSub"></div>
+    <div class="table-wrap">
+      <table class="campos-base">
+        <thead><tr><th>Campo</th><th>Valor (R$)</th><th>Regular</th><th>IS</th><th>RBSN</th></tr></thead>
+        <tbody id="dlgBaseLinhas"></tbody>
+      </table>
+    </div>
+    <p class="hint">Quando um campo exibe um marcador, o valor dele compõe a base ou a receita bruta indicada.
+      No Simples Nacional, a base de cálculo é definida pela aplicação do efeito do cClassTrib (tpRBSN) sobre a
+      RBSN; as bases Regular e do IS são só informativas nesta calculadora.<br>
+      <span class="marca">Regular</span> base de cálculo do IBS e da CBS ·
+      <span class="marca">IS</span> base de cálculo do Imposto Seletivo ·
+      <span class="marca">RBSN</span> receita bruta do Simples Nacional</p>
+    <div class="totais dlg-totais" id="dlgBaseTotais"></div>
+    <div class="msg err" id="dlgBaseErro" hidden></div>
+  </div>
+  <div class="dlg-acoes">
+    <button type="button" id="dlgBaseLimpar">Limpar</button>
+    <button type="button" id="dlgBaseCancelar">Cancelar</button>
+    <button type="button" class="primary" id="dlgBaseConfirmar">Confirmar</button>
+  </div>
+</dialog>
 
 <template id="tplItem">
   <div class="item">
@@ -393,12 +440,14 @@
         <label>Base de cálculo (R$)</label>
         <input class="baseCalculo" inputmode="decimal" placeholder="0,00">
         <div class="hint hintBase">Sem o Imposto Seletivo</div>
+        <button type="button" class="detalhar">Detalhar base de cálculo</button>
       </div>
       <div class="soNfe">
         <label title="Imposto Seletivo">Imp. Seletivo (R$)</label>
         <input class="valorIS" inputmode="decimal" placeholder="0,00">
       </div>
     </div>
+    <div class="baseComposicao" hidden></div>
     <div class="campoIss soNfse" hidden>
       <div>
         <label>Tributação do ISS</label>
@@ -757,6 +806,7 @@
         ? 'Valor do serviço menos descontos incondicionais' : 'Sem o Imposto Seletivo';
       el.querySelector('.campoRetIss').hidden = el.querySelector('.tribISSQN').value !== '1';
       descreverClassTrib(el.querySelector('.cClassTrib'));
+      aplicarDetalhe(el);
     });
     renumerar();
     atualizarAnexos();
@@ -926,9 +976,157 @@
     el.querySelector('.tribISSQN').addEventListener('change', function () {
       el.querySelector('.campoRetIss').hidden = this.value !== '1';
     });
+    el.querySelector('.detalhar').addEventListener('click', function () { abrirDetalhe(el); });
     itensEl.appendChild(el);
     ajustarDocumento();
   }
+
+  // ---- Base de cálculo detalhada (janela "Detalhar base de cálculo"), nos moldes do simulador oficial.
+  // b: bases que o campo compõe (R = regular do IBS/CBS, IS = Imposto Seletivo, RBSN = receita bruta do
+  // Simples). Só a RBSN vai para a API, como baseCalculo; as outras duas são informativas.
+  var CAMPOS_BASE = {
+    nfe: [
+      { g: '+', id: 'vProd', nome: 'Valor bruto do produto', b: ['R', 'IS', 'RBSN'] },
+      { g: '+', id: 'vFrete', nome: 'Frete', b: ['R', 'IS', 'RBSN'] },
+      { g: '+', id: 'vSeg', nome: 'Seguro', b: ['R', 'IS', 'RBSN'] },
+      { g: '+', id: 'vOutro', nome: 'Outras despesas acessórias', b: ['R', 'IS', 'RBSN'] },
+      { g: '+', id: 'vII', nome: 'Imposto de Importação', b: ['R', 'IS'] },
+      { g: '+', id: 'vIS', nome: 'Imposto Seletivo', b: ['R'], nota: 'vai para o campo "Imp. Seletivo" do item' },
+      { g: '-', id: 'vDesc', nome: 'Desconto incondicional', b: ['R', 'IS', 'RBSN'] },
+      { g: '-', id: 'vPIS', nome: 'PIS', b: ['R', 'IS'], nota: 'extinto a partir de 2027 (art. 408 da LC 214/2025)' },
+      { g: '-', id: 'vCOFINS', nome: 'COFINS', b: ['R', 'IS'], nota: 'extinta a partir de 2027 (art. 408 da LC 214/2025)' },
+      { g: '-', id: 'vICMS', nome: 'ICMS', b: ['R', 'IS'] },
+      { g: '-', id: 'vICMSUFDest', nome: 'ICMS UF destino (DIFAL)', b: ['R', 'IS'] },
+      { g: '-', id: 'vFCP', nome: 'FCP', b: ['R', 'IS'] },
+      { g: '-', id: 'vFCPUFDest', nome: 'FCP UF destino', b: ['R', 'IS'] },
+      { g: '-', id: 'vICMSMono', nome: 'ICMS monofásico', b: ['R', 'IS'] }
+    ],
+    nfse: [
+      { g: '+', id: 'vServ', nome: 'Valor do serviço', b: ['RBSN'] },
+      { g: '-', id: 'vDescIncond', nome: 'Desconto incondicional', b: ['RBSN'] },
+      { g: '-', id: 'vCalcAjusteBCIBSCBS', nome: 'Ajuste da base do IBS e da CBS (profissional parceiro)', b: ['RBSN'] },
+      { g: '-', id: 'vCalcAjusteBCISSQN', nome: 'Ajuste da base do ISS (profissional parceiro)', b: ['RBSN'] }
+    ]
+  };
+  var fmtValor = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  function valorBr(c) { return fmtValor.format(c / 100); }
+  function familiaDoc() { return ehNfse() ? 'nfse' : 'nfe'; }
+  function somarBases(fam, v) {
+    var t = { R: 0, IS: 0, RBSN: 0 };
+    CAMPOS_BASE[fam].forEach(function (c) {
+      var x = v[c.id] || 0;
+      c.b.forEach(function (b) { t[b] += c.g === '-' ? -x : x; });
+    });
+    return t;
+  }
+  // "vProd 1.000,00 + vFrete 50,00 − vDesc 20,00 = 1.030,00": só os campos da RBSN que têm valor.
+  function composicaoRbsn(fam, v) {
+    var partes = [];
+    CAMPOS_BASE[fam].forEach(function (c) {
+      if (c.b.indexOf('RBSN') < 0 || !v[c.id]) return;
+      var sinal = c.g === '-' ? '− ' : (partes.length ? '+ ' : '');
+      partes.push(sinal + c.id + ' ' + valorBr(v[c.id]));
+    });
+    return (partes.join(' ') || '0,00') + ' = ' + valorBr(somarBases(fam, v).RBSN);
+  }
+  // Reflete no item o detalhamento confirmado: base (e IS) derivados e travados, com a conta à vista.
+  function aplicarDetalhe(el) {
+    var d = el._base;
+    if (d && d.fam !== familiaDoc()) d = el._base = null;  // o documento mudou: os campos são outros
+    var base = el.querySelector('.baseCalculo'), is = el.querySelector('.valorIS');
+    var info = el.querySelector('.baseComposicao');
+    base.readOnly = !!d;
+    is.readOnly = !!d;
+    el.querySelector('.detalhar').textContent = d ? 'Ver ou alterar o detalhamento' : 'Detalhar base de cálculo';
+    if (!d) { info.hidden = true; return; }
+    var t = somarBases(d.fam, d.v);
+    base.value = deCentavos(t.RBSN);
+    if (d.fam === 'nfe') is.value = d.v.vIS ? deCentavos(d.v.vIS) : '';
+    info.textContent = 'Base detalhada ativa (derivada do detalhamento, não editável): receita bruta ' +
+      composicaoRbsn(d.fam, d.v) + (d.fam === 'nfe'
+        ? ' · base regular ' + valorBr(t.R) + ' e base do IS ' + valorBr(t.IS) + ' (informativas)' : '');
+    info.hidden = false;
+  }
+  var itemDetalhe = null;
+  function abrirDetalhe(el) {
+    var fam = familiaDoc();
+    var v = el._base && el._base.fam === fam ? el._base.v : null;
+    if (!v) {  // sem detalhamento: parte do que já está digitado no item
+      v = {};
+      var base = centavos(paraDecimal(el.querySelector('.baseCalculo').value));
+      if (base > 0) v[fam === 'nfe' ? 'vProd' : 'vServ'] = base;
+      if (fam === 'nfe') v.vIS = centavos(paraDecimal(el.querySelector('.valorIS').value));
+    }
+    itemDetalhe = el;
+    $('dlgBaseTitulo').textContent = 'Base de cálculo detalhada — ' + el.querySelector('.item-titulo').textContent;
+    $('dlgBaseSub').textContent = 'Documento: ' + $('tpDoc').options[$('tpDoc').selectedIndex].text + '. ' +
+      'Informe os valores do item como saem na nota.';
+    var html = '', grupo = '';
+    CAMPOS_BASE[fam].forEach(function (c) {
+      if (c.g !== grupo) {
+        grupo = c.g;
+        html += '<tr class="grupo"><td colspan="5">' + (c.g === '+' ? 'Valores que integram a base'
+          : 'Valores que reduzem a base') + '</td></tr>';
+      }
+      html += '<tr><td>' + esc(c.nome) + '<code>' + c.id + '</code>' +
+        (c.nota ? '<div class="hint">' + esc(c.nota) + '</div>' : '') + '</td>' +
+        '<td><input class="vb" data-id="' + c.id + '" inputmode="decimal" placeholder="0,00" value="' +
+        (v[c.id] ? deCentavos(v[c.id]) : '') + '" aria-label="' + esc(c.nome) + '"></td>' +
+        ['R', 'IS', 'RBSN'].map(function (b) {
+          return '<td>' + (c.b.indexOf(b) >= 0 ? '<span class="marca">' + (b === 'R' ? 'Regular' : b) + '</span>' : '') + '</td>';
+        }).join('') + '</tr>';
+    });
+    $('dlgBaseLinhas').innerHTML = html;
+    atualizarTotaisDetalhe();
+    $('dlgBase').showModal();
+    var primeiro = $('dlgBaseLinhas').querySelector('.vb');
+    if (primeiro) primeiro.focus();
+  }
+  // Lê a janela: { v: {campo: centavos}, erros: [...] }.
+  function lerDetalhe() {
+    var v = {}, erros = [];
+    $('dlgBaseLinhas').querySelectorAll('.vb').forEach(function (inp) {
+      var s = paraDecimal(inp.value);
+      var ok = !s || /^\d{1,13}(\.\d{1,2})?$/.test(s);
+      inp.classList.toggle('invalido', !ok);
+      if (!ok) erros.push(inp.getAttribute('aria-label') + ': valor inválido (use até 2 casas, sem sinal).');
+      else if (s) v[inp.dataset.id] = centavos(s);
+    });
+    return { v: v, erros: erros };
+  }
+  function atualizarTotaisDetalhe() {
+    var fam = familiaDoc(), d = lerDetalhe(), t = somarBases(fam, d.v);
+    var tot = fam === 'nfe'
+      ? [['Base regular (informativa)', t.R], ['Base do IS (informativa)', t.IS], ['Receita bruta do Simples (RBSN)', t.RBSN, true]]
+      : [['Receita bruta do Simples (RBSN)', t.RBSN, true]];
+    $('dlgBaseTotais').innerHTML = tot.map(function (x) {
+      return '<div class="tot' + (x[2] ? ' main' : '') + '"><span>' + x[0] + '</span><b>' + moeda(x[1] / 100) + '</b></div>';
+    }).join('');
+    if (t.RBSN < 0) d.erros.push('Os valores que reduzem a base são maiores que os que a integram: a receita bruta ficaria negativa.');
+    $('dlgBaseErro').innerHTML = d.erros.map(esc).join('<br>');
+    $('dlgBaseErro').hidden = !d.erros.length;
+    $('dlgBaseConfirmar').disabled = !!d.erros.length;
+    return d;
+  }
+  $('dlgBaseLinhas').addEventListener('input', atualizarTotaisDetalhe);
+  $('dlgBaseLimpar').addEventListener('click', function () {
+    $('dlgBaseLinhas').querySelectorAll('.vb').forEach(function (inp) { inp.value = ''; });
+    atualizarTotaisDetalhe();
+  });
+  $('dlgBaseCancelar').addEventListener('click', function () { $('dlgBase').close(); });
+  $('dlgBaseConfirmar').addEventListener('click', function () {
+    var d = atualizarTotaisDetalhe(), el = itemDetalhe;
+    if (d.erros.length || !el) return;
+    if (Object.keys(d.v).length) {
+      el._base = { fam: familiaDoc(), v: d.v };
+    } else {  // tudo em branco: sai do detalhamento e libera os campos do item
+      el._base = null;
+      el.querySelector('.baseCalculo').value = '';
+      el.querySelector('.valorIS').value = '';
+    }
+    aplicarDetalhe(el);
+    $('dlgBase').close();
+  });
 
   function montarRequisicao() {
     var regime = regimeDoDocumento();
@@ -1036,6 +1234,7 @@
     return req;
   }
   var origemAliquotas = {};
+  var composicaoBase = {};
   function textoOrigem(anexo, al) {
     if (!al || !al.pIBS) return '';
     return al.origem === 'empresa' ? 'Alíquotas informadas pela empresa (Anexo ' + anexo + ')'
@@ -1144,6 +1343,7 @@
         (c.tpRBSNDescricao ? '<div class="hint">' + esc(c.tpRBSNDescricao) + '</div>' : '') +
         (c.pIBSSN != null && origemAliquotas[o.nObj] ? '<div class="hint">' + esc(origemAliquotas[o.nObj]) + '</div>' : '') +
         (par ? '<div class="hint">' + esc(par) + '</div>' : '') +
+        (composicaoBase[o.nObj] ? '<div class="hint">' + esc(composicaoBase[o.nObj]) + '</div>' : '') +
         '</td>' +
         '<td>' + moeda(c.vRBSNitem) + '</td><td>' + moeda(c.vBC) + '</td>' +
         '<td>' + perc(c.pIBSSN) + '</td><td>' + moeda(c.vIBSSN) + '</td>' +
@@ -1196,6 +1396,10 @@
       return;
     }
     origemAliquotas = {};
+    composicaoBase = {};
+    itensEl.querySelectorAll('.item').forEach(function (el, i) {
+      if (el._base) composicaoBase[i + 1] = 'Receita bruta detalhada: ' + composicaoRbsn(el._base.fam, el._base.v);
+    });
     var nfse = ehNfse();
     var naoAssistido = nfse || regime.somenteReceita;
     var req = nfse ? montarRequisicaoNfse() : regime.somenteReceita ? montarRequisicaoSomenteReceita()
@@ -1245,7 +1449,21 @@
     Array.prototype.forEach.call(nos(inf, 'det'), function (det) {
       var prod = nos(det, 'prod')[0];
       var is = nos(det, 'IS')[0];
+      var icms = nos(det, 'ICMS')[0];
+      // Detalhe da base (janela "Detalhar base de cálculo"), em centavos; só os campos presentes na nota.
+      var detalhe = {}, fontes = {
+        vProd: [prod, 'vProd'], vFrete: [prod, 'vFrete'], vSeg: [prod, 'vSeg'], vOutro: [prod, 'vOutro'],
+        vDesc: [prod, 'vDesc'], vII: [nos(det, 'II')[0], 'vII'], vIS: [is, 'vIS'],
+        vPIS: [nos(det, 'PIS')[0], 'vPIS'], vCOFINS: [nos(det, 'COFINS')[0], 'vCOFINS'],
+        vICMS: [icms, 'vICMS'], vFCP: [icms, 'vFCP'], vICMSMono: [icms, 'vICMSMono'],
+        vICMSUFDest: [nos(det, 'ICMSUFDest')[0], 'vICMSUFDest'], vFCPUFDest: [nos(det, 'ICMSUFDest')[0], 'vFCPUFDest']
+      };
+      Object.keys(fontes).forEach(function (k) {
+        var c = centavos(txt(fontes[k][0], [fontes[k][1]]));
+        if (c) detalhe[k] = c;
+      });
       d.itens.push({
+        detalhe: detalhe,
         descricao: txt(prod, ['xProd']),
         cAtivSN: txt(det, ['cAtivSN', 'cAtvSN']),
         cClassTrib: txt(det, ['cClassTrib']),
@@ -1268,10 +1486,18 @@
       emitente: txt(nos(inf, 'prest')[0], ['xNome']) || txt(nos(doc, 'emit')[0], ['xNome']), itens: []
     };
     // Base da NFS-e (vReceitaBrutaSN): vServ - descIncond - ajustes da base do profissional parceiro.
-    var base = centavos(txt(nos(inf, 'vServPrest')[0], ['vServ'])) -
-               centavos(txt(nos(inf, 'vDescCondIncond')[0], ['vDescIncond'])) -
-               centavos(txt(inf, ['vCalcAjusteBCIBSCBS'])) - centavos(txt(inf, ['vCalcAjusteBCISSQN']));
+    var detalhe = {}, fontes = {
+      vServ: [nos(inf, 'vServPrest')[0], 'vServ'], vDescIncond: [nos(inf, 'vDescCondIncond')[0], 'vDescIncond'],
+      vCalcAjusteBCIBSCBS: [inf, 'vCalcAjusteBCIBSCBS'], vCalcAjusteBCISSQN: [inf, 'vCalcAjusteBCISSQN']
+    };
+    Object.keys(fontes).forEach(function (k) {
+      var c = centavos(txt(fontes[k][0], [fontes[k][1]]));
+      if (c) detalhe[k] = c;
+    });
+    var base = (detalhe.vServ || 0) - (detalhe.vDescIncond || 0) -
+               (detalhe.vCalcAjusteBCIBSCBS || 0) - (detalhe.vCalcAjusteBCISSQN || 0);
     d.itens.push({
+      detalhe: detalhe,
       descricao: txt(inf, ['xDescServ']),
       cAtivSN: txt(inf, ['cAtvSN', 'cAtivSN']),
       cClassTrib: txt(inf, ['cClassTrib']),
@@ -1322,6 +1548,11 @@
     if (it.nbs) el.querySelector('.nbs').value = it.nbs;
     el.querySelector('.baseCalculo').value = deCentavos(it.base);
     if (it.vIS) el.querySelector('.valorIS').value = deCentavos(it.vIS);
+    // Os valores da nota entram no detalhamento: a base fica derivada deles, como no simulador.
+    if (it.detalhe && Object.keys(it.detalhe).length && it.base >= 0) {
+      el._base = { fam: familiaDoc(), v: it.detalhe };
+      aplicarDetalhe(el);
+    }
     escolherOpcao(el.querySelector('.tribISSQN'), it.tribISSQN);
     escolherOpcao(el.querySelector('.tpRetISSQN'), it.tpRetISSQN);
     escolherOpcao(el.querySelector('.tpBM'), it.tpBM);
