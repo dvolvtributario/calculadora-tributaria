@@ -19,6 +19,15 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
   (VSN-019).
 - Tela: com MEI ou regime regular, o botão "Calcular" fica desativado e a tela explica que a
   operação está fora do escopo do cálculo.
+- Tela: as alíquotas do Simples passam a ser informadas uma vez por operação, no bloco "Alíquotas do
+  Simples (Anexos)": fonte (1ª faixa da Resolução CGSN 190/2026 ou alíquotas da empresa), uma linha
+  por Anexo (I a V, com o par sem redistribuição do ISS dos Anexos III a V na NFS-e) e o fator "r"
+  da operação. Cada item usa a linha do Anexo da sua atividade e mostra as alíquotas usadas. Saem
+  dos itens o seletor de alíquotas, os campos de IBS e CBS, o par sem redistribuição e o fator "r".
+  O que vai para a API não muda: na NF-e/NFC-e a alíquota segue em cada item; na NFS-e, em
+  `aliquotasEfetivas`.
+- Importação de XML: as alíquotas da nota vão para a linha do Anexo de cada item. Itens do mesmo
+  Anexo com alíquotas diferentes ficam com as do primeiro, com aviso.
 
 ### Corrigido
 

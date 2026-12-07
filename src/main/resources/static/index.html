@@ -63,7 +63,7 @@
   .combo-lista li.atual { background: var(--verde-100); }
   .combo-lista li.ativo { background: var(--accent); color: var(--accent-text); }
   .combo-lista li.vazio { color: var(--muted); cursor: default; }
-  .campoNcm, .campoFatorR { margin-top: 10px; }
+  .campoNcm { margin-top: 10px; }
   label.check { display: flex; align-items: flex-start; gap: 8px; margin: 0 0 6px; font-size: 14px;
                 font-weight: 400; color: var(--text); cursor: pointer; }
   label.check input { width: auto; margin: 3px 0 0; accent-color: var(--verde-700); }
@@ -90,13 +90,28 @@
   .info-tip b { color: #b9e0ae; font-weight: 600; }
   .info-aliq:hover .info-tip, .info-aliq:focus .info-tip { display: block; }
   .campoNcm .obrig { color: var(--warn); }
-  .campoAliq { margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--filete-forte);
-               display: grid; gap: 14px; grid-template-columns: 2fr 1fr 1fr; align-items: start; }
-  @media (max-width: 900px) { .campoAliq { grid-template-columns: 1fr 1fr; } .campoAliq > :first-child { grid-column: 1 / -1; } }
-  @media (max-width: 520px) { .campoAliq { grid-template-columns: 1fr; } }
-  .campoSemRedist { grid-column: 2 / -1; display: grid; gap: 14px; grid-template-columns: 1fr 1fr; }
-  .campoSemRedist .hint { grid-column: 1 / -1; margin-top: -8px; }
-  @media (max-width: 900px) { .campoSemRedist { grid-column: 1 / -1; } }
+  /* Linha de alíquotas do item (vem do bloco de Anexos). */
+  .aliqItem { margin-top: 12px; padding-top: 10px; border-top: 1px dashed var(--filete-forte);
+              font-size: 13px; color: var(--tinta-600); }
+  .aliqItem b { color: var(--tinta-900); font-weight: 600; }
+  .aliqItem.sem { color: var(--warn); }
+  /* Bloco "Alíquotas do Simples (Anexos)". */
+  .anexos { margin-top: 16px; border: 1px solid var(--line); background: #fff; }
+  .anexos > summary { cursor: pointer; padding: 10px 14px; font: 600 15px/1.4 var(--fonte-titulo); color: var(--tinta-900); }
+  .anexos > summary .hint { display: inline; margin-left: 8px; font: 400 13px var(--fonte); }
+  .anexos-corpo { padding: 0 14px 14px; }
+  .anexos-topo { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+  .tabela-anexos td, .tabela-anexos th { white-space: normal; vertical-align: middle; }
+  .tabela-anexos th:nth-child(2), .tabela-anexos td:nth-child(2) { text-align: right; }
+  .tabela-anexos td:last-child, .tabela-anexos th:last-child { text-align: left; color: var(--muted); }
+  .tabela-anexos input { width: 120px; padding: 6px 8px; text-align: right; }
+  .tabela-anexos input[readonly] { background: var(--papel-2); color: var(--tinta-600); border-color: var(--line); }
+  .tabela-anexos tr.usado { background: var(--verde-050); }
+  .tabela-anexos tr.usado td:first-child { font-weight: 700; color: var(--verde-800); }
+  .tabela-anexos tr.usado td:last-child { color: var(--verde-800); }
+  button.ref { border: 0; background: none; color: var(--accent); padding: 0; margin-top: 10px; font-size: 13px;
+               text-decoration: underline; }
+  button.ref:hover { background: none; }
   .campoIss { margin-top: 12px; display: grid; gap: 14px; grid-template-columns: repeat(3, 1fr); }
   @media (max-width: 900px) { .campoIss { grid-template-columns: 1fr; } }
   .campoNbs { margin-top: 10px; }
@@ -253,6 +268,50 @@
         </div>
       </div>
       <div id="camposDoc" class="campos-doc" hidden></div>
+      <!-- Alíquotas do Simples: uma linha por Anexo, valem para todos os itens da operação. -->
+      <details id="blocoAnexos" class="anexos">
+        <summary>Alíquotas do Simples (Anexos) <span id="resumoAnexos" class="hint"></span></summary>
+        <div class="anexos-corpo">
+          <div class="anexos-topo">
+            <div>
+              <label for="fonteAliq">Fonte das alíquotas</label>
+              <select id="fonteAliq">
+                <option value="faixa1">1ª faixa (Resolução CGSN nº 190/2026), pelo ano da operação</option>
+                <option value="empresa">Informar as alíquotas da empresa (PGDAS-D)</option>
+              </select>
+              <div class="hint" id="hintFonte"></div>
+            </div>
+            <div id="campoFatorR" hidden>
+              <label for="fatorR">Fator "r" da empresa</label>
+              <select id="fatorR">
+                <option value="">Selecione...</option>
+                <option value="0">Menor que 28%</option>
+                <option value="1">28% ou mais</option>
+              </select>
+              <div class="hint">Vale para a operação inteira.</div>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table class="tabela-anexos">
+              <thead>
+                <tr>
+                  <th>Anexo</th><th>CBS (%)</th><th>IBS (%)</th>
+                  <th class="soNfse" hidden>CBS sem redistribuição do ISS (%)</th>
+                  <th class="soNfse" hidden>IBS sem redistribuição do ISS (%)</th>
+                  <th>Usado por</th>
+                </tr>
+              </thead>
+              <tbody id="linhasAnexos"></tbody>
+            </table>
+          </div>
+          <div class="hint soNfse" hidden>O par sem redistribuição do ISS (Anexos III a V) vale quando o ISS fica fora
+            do cálculo do Simples (ISS retido, imunidade, exportação, isenção municipal). Em branco, vale o par com
+            redistribuição.</div>
+          <button type="button" class="ref" id="verReferencia" aria-expanded="false">Ver a tabela de referência da
+            1ª faixa (2027 a 2033)</button>
+          <div id="tabelaReferencia" class="table-wrap" hidden></div>
+        </div>
+      </details>
     </section>
 
     <section class="card">
@@ -309,14 +368,6 @@
         </label>
         <select class="cAtivSN"></select>
         <div class="hint descAtividade"></div>
-        <div class="campoFatorR" hidden>
-          <label>Fator "r" da empresa</label>
-          <select class="fatorR">
-            <option value="">Selecione...</option>
-            <option value="0">Menor que 28%</option>
-            <option value="1">28% ou mais</option>
-          </select>
-        </div>
       </div>
       <div class="campoClassTrib">
         <label>Classificação tributária (cClassTrib)</label>
@@ -377,38 +428,8 @@
         </select>
       </div>
     </div>
-    <!-- Alíquotas da 1ª faixa, preenchidas automaticamente (ver o "i" ao lado da atividade). -->
-    <input type="hidden" class="pIBSSN">
-    <input type="hidden" class="pCBSSN">
-    <div class="campoAliq">
-      <div>
-        <label>Alíquotas de IBS e CBS</label>
-        <select class="origemAliq">
-          <option value="faixa1">1ª faixa do Simples (automática)</option>
-          <option value="empresa">Informar as alíquotas da empresa</option>
-        </select>
-      </div>
-      <div class="campoAliqEmpresa" hidden>
-        <label>IBS (%)</label>
-        <input class="pIBSEmpresa" inputmode="decimal" maxlength="40">
-      </div>
-      <div class="campoAliqEmpresa" hidden>
-        <label>CBS (%)</label>
-        <input class="pCBSEmpresa" inputmode="decimal" maxlength="40">
-      </div>
-      <div class="campoSemRedist" hidden>
-        <div>
-          <label>IBS sem redistribuição do ISS (%)</label>
-          <input class="pIBSSemRedist" inputmode="decimal" maxlength="40" placeholder="opcional">
-        </div>
-        <div>
-          <label>CBS sem redistribuição do ISS (%)</label>
-          <input class="pCBSSemRedist" inputmode="decimal" maxlength="40" placeholder="opcional">
-        </div>
-        <div class="hint">Usadas quando o ISS fica fora do cálculo do Simples (ISS retido, imunidade, exportação,
-          isenção municipal). Em branco, valem as alíquotas acima.</div>
-      </div>
-    </div>
+    <!-- Alíquotas do item: vêm do bloco "Alíquotas do Simples (Anexos)", pelo Anexo da atividade. -->
+    <div class="aliqItem"></div>
   </div>
 </template>
 
@@ -472,7 +493,7 @@
       sel.appendChild(o);
     });
     if (atividades.some(function (a) { return a.codigo === atual; })) sel.value = atual;
-    aplicarAliquotaPadrao(sel.closest('.item'));
+    atualizarAnexos();
   }
 
   var TABELA_1A_FAIXA = {
@@ -492,21 +513,131 @@
     for (var i = 0; i < atividades.length; i++) if (atividades[i].codigo === cod) return atividades[i];
     return null;
   }
+  // Anexo do item: o da atividade; nas sujeitas ao fator "r", o que o fator "r" da operação indica.
   function anexoDoItem(el) {
     var a = atividadeDoItem(el);
-    var campo = el.querySelector('.campoFatorR');
-    campo.hidden = !(a && a.sujeitaFatorR);
     if (!a) return null;
     if (a.sujeitaFatorR) {
-      var opts = el.querySelector('.fatorR').options;
-      opts[1].textContent = 'Menor que 28% (Anexo ' + a.anexoSemFatorR + ')';
-      opts[2].textContent = '28% ou mais (Anexo ' + a.anexoComFatorR + ')';
-      var fr = el.querySelector('.fatorR').value;
+      var fr = $('fatorR').value;
       return fr === '1' ? a.anexoComFatorR : fr === '0' ? a.anexoSemFatorR : null;
     }
     return a.anexoSemFatorR || null;
   }
-  function comVirgula(v) { return v.replace('.', ','); }
+  function comVirgula(v) { return String(v).replace('.', ','); }
+
+  // ---------- alíquotas do Simples por Anexo (valem para a operação inteira) ----------
+  var ANEXOS = ['I', 'II', 'III', 'IV', 'V'];
+  var fonteAtual = 'faixa1';
+  var xmlSemAnexo = null;  // alíquotas do XML de item cujo Anexo depende do fator "r" ainda não informado
+  function anoOperacao() { return Number(($('data').value || '').slice(0, 4)); }
+  function faixa1(anexo) {
+    var ano = anoOperacao();
+    var t = TABELA_1A_FAIXA[anexo];
+    return (t && t[ano === 2028 ? 2027 : ano]) || null;  // [CBS, IBS]
+  }
+  function daEmpresa() { return fonteAtual === 'empresa'; }
+  function linhaAnexo(anexo) { return $('linhasAnexos').querySelector('tr[data-anexo="' + anexo + '"]'); }
+  function inputsAnexos() { return $('linhasAnexos').querySelectorAll('input'); }
+  // Alíquotas que o cálculo usa para o Anexo (texto com ponto decimal; '' quando não informadas).
+  function aliquotasDoAnexo(anexo) {
+    if (!anexo) return null;
+    if (!daEmpresa()) {
+      var l = faixa1(anexo);
+      return l ? { pCBS: l[0], pIBS: l[1], semCBS: l[0], semIBS: l[1], origem: 'faixa1' } : null;
+    }
+    var tr = linhaAnexo(anexo);
+    if (!tr) return null;
+    function v(c) { var i = tr.querySelector(c); return i ? paraDecimal(i.value) : ''; }
+    return { pCBS: v('.aCBS'), pIBS: v('.aIBS'), semCBS: v('.aSemCBS'), semIBS: v('.aSemIBS'), origem: 'empresa' };
+  }
+  function montarTabelaAnexos() {
+    $('linhasAnexos').innerHTML = ANEXOS.map(function (a) {
+      var iss = ANEXOS_COM_ISS.indexOf(a) >= 0;
+      function campo(classe, rotulo) {
+        return '<input class="' + classe + '" inputmode="decimal" maxlength="40" aria-label="' + rotulo +
+          ' — Anexo ' + a + '">';
+      }
+      return '<tr data-anexo="' + a + '"><td>Anexo ' + a + '</td>' +
+        '<td>' + campo('aCBS', 'CBS (%)') + '</td><td>' + campo('aIBS', 'IBS (%)') + '</td>' +
+        '<td class="soNfse" hidden>' + (iss ? campo('aSemCBS', 'CBS sem redistribuição do ISS (%)') : '—') + '</td>' +
+        '<td class="soNfse" hidden>' + (iss ? campo('aSemIBS', 'IBS sem redistribuição do ISS (%)') : '—') + '</td>' +
+        '<td class="usadoPor"></td></tr>';
+    }).join('');
+  }
+  function escreverAnexo(anexo, pCBS, pIBS) {
+    var tr = linhaAnexo(anexo);
+    tr.querySelector('.aCBS').value = comVirgula(pCBS);
+    tr.querySelector('.aIBS').value = comVirgula(pIBS);
+  }
+  // Troca a fonte. As alíquotas da empresa ficam guardadas enquanto a 1ª faixa está em uso; ao informar as da
+  // empresa pela primeira vez (ou com limpar), CBS e IBS partem da 1ª faixa e o par sem redistribuição fica vazio.
+  function definirFonte(modo, limpar) {
+    var inputs = inputsAnexos();
+    if (fonteAtual === 'empresa' && modo === 'faixa1') {
+      inputs.forEach(function (i) { i.dataset.empresa = i.value; });
+    }
+    if (modo === 'empresa' && (fonteAtual !== 'empresa' || limpar)) {
+      inputs.forEach(function (i) {
+        if (!limpar && i.dataset.empresa != null) { i.value = i.dataset.empresa; return; }
+        var l = faixa1(i.closest('tr').dataset.anexo);
+        i.value = /aSem/.test(i.className) || !l ? '' : comVirgula(/CBS/.test(i.className) ? l[0] : l[1]);
+      });
+    }
+    if (limpar) inputs.forEach(function (i) { delete i.dataset.empresa; });
+    fonteAtual = modo;
+    $('fonteAliq').value = modo;
+    $('blocoAnexos').open = modo === 'empresa';
+    atualizarAnexos();
+  }
+  // Atualiza o bloco (fator "r", Anexos em uso, valores da 1ª faixa) e a linha de alíquotas de cada item.
+  function atualizarAnexos() {
+    var r = regimeDoDocumento();
+    var bloco = $('blocoAnexos');
+    bloco.hidden = !!(r && (!r.calcula || r.somenteReceita));
+    var emp = daEmpresa();
+    var itens = itensEl.querySelectorAll('.item');
+
+    var sujeita = null;
+    itens.forEach(function (el) { var a = atividadeDoItem(el); if (a && a.sujeitaFatorR && !sujeita) sujeita = a; });
+    $('campoFatorR').hidden = !sujeita;
+    if (sujeita) {
+      $('fatorR').options[1].textContent = 'Menor que 28% (Anexo ' + sujeita.anexoSemFatorR + ')';
+      $('fatorR').options[2].textContent = '28% ou mais (Anexo ' + sujeita.anexoComFatorR + ')';
+      // O fator "r" fica no bloco: abre-o enquanto falta informá-lo, para o campo não ficar escondido.
+      if (!$('fatorR').value && !bloco.hidden) bloco.open = true;
+    }
+
+    var uso = {};
+    itens.forEach(function (el, i) {
+      var a = anexoDoItem(el);
+      if (a) (uso[a] = uso[a] || []).push(i + 1);
+    });
+    ANEXOS.forEach(function (a) {
+      var tr = linhaAnexo(a);
+      var l = faixa1(a);
+      tr.classList.toggle('usado', !!uso[a]);
+      tr.querySelector('.usadoPor').textContent = uso[a]
+        ? (uso[a].length > 1 ? 'itens ' : 'item ') + uso[a].join(', ') : '';
+      tr.querySelectorAll('input').forEach(function (inp) {
+        var sem = /aSem/.test(inp.className);
+        var ref = l ? (/CBS/.test(inp.className) ? l[0] : l[1]) : '';
+        inp.readOnly = !emp;
+        if (!emp) inp.value = ref ? comVirgula(ref) : '';
+        inp.placeholder = !emp ? '—' : sem ? 'opcional' : ref ? 'ex.: ' + comVirgula(ref) : '';
+      });
+    });
+
+    var ano = anoOperacao();
+    var usados = ANEXOS.filter(function (a) { return uso[a]; });
+    $('resumoAnexos').textContent = '— ' + (emp ? 'alíquotas da empresa' : '1ª faixa' +
+      (faixa1('I') ? ' de ' + ano : ' (sem tabela para ' + (ano || 'esta data') + ')')) +
+      (usados.length ? ' · em uso: Anexo ' + usados.join(', ') : '');
+    $('hintFonte').textContent = emp
+      ? 'Informe as alíquotas efetivas do período (PGDAS-D) dos Anexos em uso; os demais podem ficar como estão.'
+      : 'Valem enquanto a receita bruta em 12 meses não passar de R$ 180.000,00. Acima disso, a alíquota efetiva ' +
+        'depende do RBT12: informe as da empresa.';
+    itens.forEach(aplicarAliquotaPadrao);
+  }
 
   // ---------- NFS-e ----------
   var ANEXOS_COM_ISS = ['III', 'IV', 'V'];
@@ -604,10 +735,8 @@
     }
     $('calcular').disabled = !!r && !r.calcula;
     $('calcular').title = r && !r.calcula ? r.motivo : '';
-    // Só a receita bruta: as alíquotas de IBS e CBS não entram no cálculo.
-    itensEl.querySelectorAll('.item').forEach(function (el) {
-      el.querySelector('.campoAliq').hidden = !!(r && r.somenteReceita);
-    });
+    // Só a receita bruta: as alíquotas de IBS e CBS não entram no cálculo (o bloco some).
+    atualizarAnexos();
   }
   function ehDocumento() { return !!$('tpDoc').value; }
 
@@ -628,55 +757,47 @@
         ? 'Valor do serviço menos descontos incondicionais' : 'Sem o Imposto Seletivo';
       el.querySelector('.campoRetIss').hidden = el.querySelector('.tribISSQN').value !== '1';
       descreverClassTrib(el.querySelector('.cClassTrib'));
-      aplicarAliquotaPadrao(el);
     });
     renumerar();
+    atualizarAnexos();
   }
 
   function aplicarAliquotaPadrao(el) {
     if (!el) return;
     var icone = el.querySelector('.info-aliq');
     var tip = el.querySelector('.info-tip');
+    var linhaItem = el.querySelector('.aliqItem');
     var anexo = anexoDoItem(el);
     var ativ = atividadeDoItem(el);
     el.querySelector('.descAtividade').textContent = ativ ? ativ.descricao : '';
-    var ano = Number(($('data').value || '').slice(0, 4));
-    var linha = anexo && TABELA_1A_FAIXA[anexo] && TABELA_1A_FAIXA[anexo][ano === 2028 ? 2027 : ano];
-    el.querySelector('.pCBSSN').value = linha ? linha[0] : '';
-    el.querySelector('.pIBSSN').value = linha ? linha[1] : '';
-
-    // Alíquotas informadas pela empresa: valem no lugar das da 1ª faixa.
-    var daEmpresa = el.querySelector('.origemAliq').value === 'empresa';
-    el.querySelectorAll('.campoAliqEmpresa').forEach(function (c) { c.hidden = !daEmpresa; });
-    el.querySelector('.pIBSEmpresa').placeholder = linha ? 'ex.: ' + comVirgula(linha[1]) : 'ex.: 0,0102';
-    el.querySelector('.pCBSEmpresa').placeholder = linha ? 'ex.: ' + comVirgula(linha[0]) : 'ex.: 0,9258';
-    // NFS-e: par sem redistribuição do ISS (anexos III a V) e benefício municipal (atividades 12 e 13).
-    el.querySelector('.campoSemRedist').hidden = !(ehNfse() && daEmpresa && ANEXOS_COM_ISS.indexOf(anexo) >= 0);
+    // NFS-e: benefício municipal só nas atividades 12 e 13.
     el.querySelector('.campoBenefMun').hidden = !(ehNfse() && ativ && ATIVIDADES_BENEFICIO_MUNICIPAL.indexOf(ativ.codigo) >= 0);
-    if (daEmpresa) {
-      var ibsInf = el.querySelector('.pIBSEmpresa').value.trim();
-      var cbsInf = el.querySelector('.pCBSEmpresa').value.trim();
-      icone.classList.toggle('sem', !ibsInf || !cbsInf);
-      tip.innerHTML = ibsInf && cbsInf
-        ? 'Alíquotas usadas no cálculo:<br>IBS <b>' + esc(ibsInf) + '%</b> · CBS <b>' + esc(cbsInf) + '%</b><br>' +
-          'Informadas pela empresa (PGDAS-D).'
-        : 'Informe as alíquotas de IBS e CBS da empresa abaixo.';
-      return;
-    }
 
-    icone.classList.toggle('sem', !linha);
-    if (!linha) {
-      var a = atividadeDoItem(el);
-      tip.textContent = !a ? 'Escolha a atividade para ver as alíquotas usadas.'
-        : a.sujeitaFatorR && !el.querySelector('.fatorR').value ? 'Informe o fator "r" para ver as alíquotas usadas.'
-        : !anexo ? 'Atividade sem anexo do Simples: não há alíquota de IBS e CBS.'
+    var r = regimeDoDocumento();
+    var ano = anoOperacao();
+    var al = aliquotasDoAnexo(anexo);
+    var temAliq = !!(al && al.pIBS && al.pCBS);
+    var msg = r && r.somenteReceita ? 'Só a receita bruta: as alíquotas de IBS e CBS não entram no cálculo.'
+      : !ativ ? 'Escolha a atividade para ver as alíquotas usadas.'
+      : ativ.sujeitaFatorR && !$('fatorR').value ? 'Informe o fator "r" no bloco "Alíquotas do Simples" para definir o Anexo.'
+      : !anexo ? 'Atividade sem anexo do Simples: não há alíquota de IBS e CBS.'
+      : !temAliq ? (daEmpresa() ? 'Informe as alíquotas de IBS e CBS do Anexo ' + anexo + ' no bloco "Alíquotas do Simples".'
         : 'Não há alíquota de 1ª faixa do Anexo ' + anexo + ' para ' + (ano || 'esta data') +
-          ' (a tabela oficial vai de 2027 a 2033).';
+          ' (a tabela oficial vai de 2027 a 2033).')
+      : '';
+    var semAliq = !!msg && !(r && r.somenteReceita);
+    icone.classList.toggle('sem', semAliq);
+    linhaItem.classList.toggle('sem', semAliq);
+    if (msg) {
+      tip.textContent = msg;
+      linhaItem.textContent = msg;
       return;
     }
-    tip.innerHTML = 'Alíquotas usadas no cálculo:<br>' +
-      'IBS <b>' + comVirgula(linha[1]) + '%</b> · CBS <b>' + comVirgula(linha[0]) + '%</b><br>' +
-      '1ª faixa do Anexo ' + esc(anexo) + ' em ' + ano + ' (Resolução CGSN nº 190/2026).';
+    var origem = al.origem === 'faixa1' ? '1ª faixa de ' + ano + ', Resolução CGSN nº 190/2026'
+      : 'informadas pela empresa, PGDAS-D';
+    var valores = 'IBS <b>' + esc(comVirgula(al.pIBS)) + '%</b> · CBS <b>' + esc(comVirgula(al.pCBS)) + '%</b>';
+    tip.innerHTML = 'Alíquotas usadas no cálculo:<br>' + valores + '<br>Anexo ' + esc(anexo) + ', ' + origem + '.';
+    linhaItem.innerHTML = 'Anexo <b>' + esc(anexo) + '</b> · ' + valores + ' <span>(' + esc(origem) + ')</span>';
   }
   function carregarClassTribs() {
     if (!$('data').value || !$('tpDoc').value) {
@@ -797,19 +918,11 @@
   }
   function adicionarItem() {
     var el = $('tplItem').content.firstElementChild.cloneNode(true);
-    el.querySelector('.cAtivSN').addEventListener('change', function () { aplicarAliquotaPadrao(el); });
-    el.querySelector('.fatorR').addEventListener('change', function () { aplicarAliquotaPadrao(el); });
-    el.querySelector('.origemAliq').addEventListener('change', function () {
-      aplicarAliquotaPadrao(el);
-      if (this.value === 'empresa') el.querySelector('.pIBSEmpresa').focus();
-    });
-    ['.pIBSEmpresa', '.pCBSEmpresa'].forEach(function (s) {
-      el.querySelector(s).addEventListener('input', function () { aplicarAliquotaPadrao(el); });
-    });
+    el.querySelector('.cAtivSN').addEventListener('change', atualizarAnexos);
     preencherAtividades(el.querySelector('.cAtivSN'));
     var ct = el.querySelector('.cClassTrib');
     ligarComboClassTrib(ct);
-    el.querySelector('.remover').addEventListener('click', function () { el.remove(); renumerar(); });
+    el.querySelector('.remover').addEventListener('click', function () { el.remove(); renumerar(); atualizarAnexos(); });
     el.querySelector('.tribISSQN').addEventListener('change', function () {
       el.querySelector('.campoRetIss').hidden = this.value !== '1';
     });
@@ -839,14 +952,12 @@
       };
       var ncm = ncmDoItem(el);
       if (ncm) item.ncm = ncm;
-      var daEmpresa = el.querySelector('.origemAliq').value === 'empresa';
-      var pIBS = paraDecimal(el.querySelector(daEmpresa ? '.pIBSEmpresa' : '.pIBSSN').value);
-      var pCBS = paraDecimal(el.querySelector(daEmpresa ? '.pCBSEmpresa' : '.pCBSSN').value);
-      if (pIBS) item.pIBSSN = pIBS;
-      if (pCBS) item.pCBSSN = pCBS;
+      // Endpoint clássico: a alíquota do Anexo da atividade vai em cada item.
       var anexo = anexoDoItem(el);
-      origemAliquotas[i + 1] = daEmpresa ? 'Alíquotas informadas pela empresa'
-        : pIBS ? 'Alíquotas da 1ª faixa' + (anexo ? ' do Anexo ' + anexo : '') : '';
+      var al = aliquotasDoAnexo(anexo);
+      if (al && al.pIBS) item.pIBSSN = al.pIBS;
+      if (al && al.pCBS) item.pCBSSN = al.pCBS;
+      origemAliquotas[i + 1] = textoOrigem(anexo, al);
       req.itens.push(item);
     });
     return req;
@@ -901,23 +1012,17 @@
     // Linha de alíquotas: só o anexo do item. Na 1ª faixa o ISS não passa do teto, então o par
     // sem redistribuição é igual ao com (evita o aviso de par ausente).
     var anexo = anexoDoItem(el);
-    var daEmpresa = el.querySelector('.origemAliq').value === 'empresa';
-    var pIBS = paraDecimal(el.querySelector(daEmpresa ? '.pIBSEmpresa' : '.pIBSSN').value);
-    var pCBS = paraDecimal(el.querySelector(daEmpresa ? '.pCBSEmpresa' : '.pCBSSN').value);
+    var al = aliquotasDoAnexo(anexo);
     var aliq = {};
     var ativ = atividadeDoItem(el);
-    if (ativ && ativ.sujeitaFatorR && el.querySelector('.fatorR').value) {
-      aliq.fatorR = el.querySelector('.fatorR').value === '1';
-    }
+    if (ativ && ativ.sujeitaFatorR && $('fatorR').value) aliq.fatorR = $('fatorR').value === '1';
     // A linha de alíquotas acompanha o sublimite do enquadramento (senão a API avisa que divergem).
     if (regime.regApIBSCBSSN === '2') aliq.impedimentoSublimite = true;
-    if (anexo && (pIBS || pCBS)) {
-      var par = { pCBSSN: pCBS || null, pIBSSN: pIBS || null };
+    if (anexo && al && (al.pIBS || al.pCBS)) {
+      var par = { pCBSSN: al.pCBS || null, pIBSSN: al.pIBS || null };
       if (ANEXOS_COM_ISS.indexOf(anexo) >= 0) {
-        var semIBS = paraDecimal(el.querySelector('.pIBSSemRedist').value);
-        var semCBS = paraDecimal(el.querySelector('.pCBSSemRedist').value);
-        if (!daEmpresa) par.semRedistribuicaoISS = { pCBSSN: par.pCBSSN, pIBSSN: par.pIBSSN };
-        else if (semIBS && semCBS) par.semRedistribuicaoISS = { pCBSSN: semCBS, pIBSSN: semIBS };
+        if (al.origem === 'faixa1') par.semRedistribuicaoISS = { pCBSSN: par.pCBSSN, pIBSSN: par.pIBSSN };
+        else if (al.semIBS && al.semCBS) par.semRedistribuicaoISS = { pCBSSN: al.semCBS, pIBSSN: al.semIBS };
       }
       aliq['anexo' + anexo] = par;
     }
@@ -927,31 +1032,32 @@
       return req;
     }
     req.aliquotasEfetivas = aliq;
-    origemAliquotas[1] = daEmpresa ? 'Alíquotas informadas pela empresa'
-      : pIBS ? 'Alíquotas da 1ª faixa' + (anexo ? ' do Anexo ' + anexo : '') : '';
+    origemAliquotas[1] = textoOrigem(anexo, al);
     return req;
   }
   var origemAliquotas = {};
-  // Itens com "alíquotas da empresa" sem IBS ou CBS válidos.
+  function textoOrigem(anexo, al) {
+    if (!al || !al.pIBS) return '';
+    return al.origem === 'empresa' ? 'Alíquotas informadas pela empresa (Anexo ' + anexo + ')'
+      : 'Alíquotas da 1ª faixa do Anexo ' + anexo;
+  }
+  // Anexos em uso com "alíquotas da empresa" sem IBS ou CBS válidos.
   function aliquotasEmpresaFaltando() {
-    var faltando = [];
     var regime = regimeDoDocumento();
-    if (regime && regime.somenteReceita) return faltando;  // alíquotas não entram no cálculo
-    itensEl.querySelectorAll('.item').forEach(function (el, i) {
-      if (el.querySelector('.origemAliq').value !== 'empresa') return;
-      function valida(s) {
-        var v = paraDecimal(el.querySelector(s).value);
-        return v !== '' && !isNaN(Number(v)) && Number(v) >= 0 && Number(v) < 100;
+    if (!daEmpresa() || (regime && regime.somenteReceita)) return [];  // nada a informar
+    var usados = {};
+    itensEl.querySelectorAll('.item').forEach(function (el) { var a = anexoDoItem(el); if (a) usados[a] = true; });
+    function valida(v) { return v !== '' && !isNaN(Number(v)) && Number(v) >= 0 && Number(v) < 100; }
+    return ANEXOS.filter(function (a) {
+      if (!usados[a]) return false;
+      var al = aliquotasDoAnexo(a);
+      var ok = valida(al.pIBS) && valida(al.pCBS);
+      // Par sem redistribuição (NFS-e, Anexos III a V): opcional, mas IBS e CBS juntos.
+      if (ok && ehNfse() && ANEXOS_COM_ISS.indexOf(a) >= 0 && (al.semIBS || al.semCBS)) {
+        ok = valida(al.semIBS) && valida(al.semCBS);
       }
-      var ok = valida('.pIBSEmpresa') && valida('.pCBSEmpresa');
-      // Par sem redistribuição (NFS-e): opcional, mas IBS e CBS juntos.
-      if (ok && !el.querySelector('.campoSemRedist').hidden) {
-        var algum = el.querySelector('.pIBSSemRedist').value.trim() || el.querySelector('.pCBSSemRedist').value.trim();
-        if (algum) ok = valida('.pIBSSemRedist') && valida('.pCBSSemRedist');
-      }
-      if (!ok) faltando.push(i + 1);
+      return !ok;
     });
-    return faltando;
   }
   function listaErros(erros) {
     return '<ul>' + (erros || []).map(function (e) {
@@ -1081,10 +1187,12 @@
     }
     var semAliq = aliquotasEmpresaFaltando();
     if (semAliq.length) {
-      erro.innerHTML = '<b>Informe as alíquotas de IBS e CBS da empresa</b> (em %, ex.: 0,9258) no' +
-        (semAliq.length > 1 ? 's itens ' : ' item ') + esc(semAliq.join(', ')) + '.' +
+      erro.innerHTML = '<b>Informe as alíquotas de IBS e CBS da empresa</b> (em %, ex.: 0,9258) do' +
+        (semAliq.length > 1 ? 's Anexos ' : ' Anexo ') + esc(semAliq.join(', ')) +
+        ', no bloco "Alíquotas do Simples".' +
         (ehNfse() ? ' Se usar o par sem redistribuição do ISS, preencha o IBS e a CBS dele.' : '');
       erro.hidden = false;
+      $('blocoAnexos').open = true;
       return;
     }
     origemAliquotas = {};
@@ -1199,7 +1307,7 @@
     }
     return false;
   }
-  function preencherItemImportado(el, it, n, pend) {
+  function preencherItemImportado(el, it, n, pend, coleta) {
     var rotulo = 'Item ' + n + (it.descricao ? ' (' + it.descricao + ')' : '');
     var cod = /^\d$/.test(it.cAtivSN) ? '0' + it.cAtivSN : it.cAtivSN;
     if (!cod) pend.push(rotulo + ': o XML não traz a atividade do Simples (cAtivSN). Escolha a atividade.');
@@ -1218,15 +1326,43 @@
     escolherOpcao(el.querySelector('.tpRetISSQN'), it.tpRetISSQN);
     escolherOpcao(el.querySelector('.tpBM'), it.tpBM);
     el.querySelector('.campoRetIss').hidden = el.querySelector('.tribISSQN').value !== '1';
-    if (it.pIBSSN && it.pCBSSN) {
-      // Alíquotas efetivas destacadas na nota: usar as da empresa no lugar da 1ª faixa.
-      el.querySelector('.origemAliq').value = 'empresa';
-      el.querySelector('.pIBSEmpresa').value = comVirgula(it.pIBSSN);
-      el.querySelector('.pCBSEmpresa').value = comVirgula(it.pCBSSN);
-    }
-    aplicarAliquotaPadrao(el);
+    // Alíquotas efetivas destacadas na nota: vão para a linha do Anexo (ver aplicarAliquotasXml).
+    coleta.push({ n: n, rotulo: rotulo, anexo: anexoDoItem(el), pIBS: it.pIBSSN, pCBS: it.pCBSSN });
     var ativ = atividadeDoItem(el);
-    if (ativ && ativ.sujeitaFatorR) pend.push(rotulo + ': a atividade depende do fator "r", que não consta no XML. Informe-o.');
+    if (ativ && ativ.sujeitaFatorR) {
+      pend.push(rotulo + ': a atividade depende do fator "r", que não consta no XML. Informe-o no bloco ' +
+        '"Alíquotas do Simples".');
+    }
+  }
+  // Alíquotas do XML → linhas dos Anexos. No mesmo Anexo, valem as do primeiro item; divergência vira aviso.
+  function aplicarAliquotasXml(coleta, pend) {
+    xmlSemAnexo = null;
+    var comAliq = coleta.filter(function (c) { return c.pIBS && c.pCBS; });
+    if (!comAliq.length) { definirFonte('faixa1', true); return; }
+    definirFonte('empresa', true);
+    var porAnexo = {};
+    comAliq.forEach(function (c) {
+      if (!c.anexo) { if (!xmlSemAnexo) xmlSemAnexo = c; return; }
+      var p = porAnexo[c.anexo];
+      if (!p) { porAnexo[c.anexo] = c; escreverAnexo(c.anexo, c.pCBS, c.pIBS); return; }
+      if (Number(p.pIBS) !== Number(c.pIBS) || Number(p.pCBS) !== Number(c.pCBS)) {
+        pend.push(c.rotulo + ': as alíquotas do XML (IBS ' + comVirgula(c.pIBS) + '%, CBS ' + comVirgula(c.pCBS) +
+          '%) diferem das do item ' + p.n + ' no Anexo ' + c.anexo + '. Ficaram as do item ' + p.n + ' (IBS ' +
+          comVirgula(p.pIBS) + '%, CBS ' + comVirgula(p.pCBS) + '%): confira.');
+      }
+    });
+    if (xmlSemAnexo) {
+      pend.push(xmlSemAnexo.rotulo + ': as alíquotas do XML vão para o Anexo indicado pelo fator "r" assim que ' +
+        'você o informar.');
+    }
+    coleta.forEach(function (c) {
+      if (c.anexo && !porAnexo[c.anexo]) {
+        pend.push(c.rotulo + ': o XML não traz as alíquotas; o Anexo ' + c.anexo + ' ficou com a 1ª faixa como ' +
+          'ponto de partida. Confira.');
+        porAnexo[c.anexo] = c;  // avisa uma vez por Anexo
+      }
+    });
+    atualizarAnexos();
   }
   // CRT + tpRegimeIBSCBS da nota → enquadramento da tela (mesmas combinações da V0071 e das regras C21a).
   function enquadramentoDoCrt(d, pend) {
@@ -1274,12 +1410,15 @@
     if (d.data && d.data < '2027-01-01') pend.push('A data do XML (' + dataBr(d.data) + ') é anterior a 01/01/2027: o cálculo só existe a partir dessa data.');
 
     itensEl.innerHTML = '';
+    $('fatorR').value = '';  // o fator "r" não vem no XML
     ajustarDocumento();
     return Promise.all([carregarAtividades(), carregarClassTribs()]).then(function () {
+      var coleta = [];
       d.itens.forEach(function (it, i) {
         adicionarItem();
-        preencherItemImportado(itensEl.lastElementChild, it, i + 1, pend);
+        preencherItemImportado(itensEl.lastElementChild, it, i + 1, pend, coleta);
       });
+      aplicarAliquotasXml(coleta, pend);
       var info = $('importInfo');
       var titulo = (d.tipo === 'nfe' ? (d.tpDoc === '65' ? 'NFC-e' : 'NF-e') : 'NFS-e') +
         (d.numero ? ' nº ' + d.numero : '') + (d.emitente ? ' de ' + d.emitente : '') + ' importada: ' +
@@ -1342,6 +1481,45 @@
   });
   $('addItem').addEventListener('click', adicionarItem);
   $('form').addEventListener('submit', calcular);
+  // Bloco de Anexos.
+  montarTabelaAnexos();
+  $('fonteAliq').addEventListener('change', function () {
+    definirFonte(this.value);
+    if (this.value === 'empresa') {
+      var usada = $('linhasAnexos').querySelector('tr.usado .aCBS') || $('linhasAnexos').querySelector('.aCBS');
+      usada.focus();
+    }
+  });
+  $('fatorR').addEventListener('change', function () {
+    // Alíquotas do XML que esperavam o fator "r" para saber o Anexo.
+    if (xmlSemAnexo && this.value) {
+      var el = itensEl.querySelectorAll('.item')[xmlSemAnexo.n - 1];
+      var anexo = el && anexoDoItem(el);
+      if (anexo) { escreverAnexo(anexo, xmlSemAnexo.pCBS, xmlSemAnexo.pIBS); xmlSemAnexo = null; }
+    }
+    atualizarAnexos();
+  });
+  $('linhasAnexos').addEventListener('input', function () {
+    itensEl.querySelectorAll('.item').forEach(aplicarAliquotaPadrao);
+  });
+  $('verReferencia').addEventListener('click', function () {
+    var box = $('tabelaReferencia');
+    var abrir = box.hidden;
+    if (abrir && !box.innerHTML) {
+      var anos = [2027, 2029, 2030, 2031, 2032, 2033];
+      box.innerHTML = '<table><thead><tr><th>Anexo</th><th>Tributo</th>' + anos.map(function (a) {
+        return '<th>' + (a === 2027 ? '2027 e 2028' : a) + '</th>';
+      }).join('') + '</tr></thead><tbody>' + ANEXOS.map(function (an) {
+        return [['CBS', 0], ['IBS', 1]].map(function (t) {
+          return '<tr><td>Anexo ' + an + '</td><td>' + t[0] + '</td>' + anos.map(function (a) {
+            return '<td>' + comVirgula(TABELA_1A_FAIXA[an][a][t[1]]) + '%</td>';
+          }).join('') + '</tr>';
+        }).join('');
+      }).join('') + '</tbody></table><div class="hint">1ª faixa de cada Anexo, Resolução CGSN nº 190/2026.</div>';
+    }
+    box.hidden = !abrir;
+    this.setAttribute('aria-expanded', String(abrir));
+  });
   adicionarItem();
   carregarAtividades();
   carregarClassTribs();
