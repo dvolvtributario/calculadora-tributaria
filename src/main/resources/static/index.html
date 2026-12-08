@@ -6,146 +6,222 @@
 <title>Calculadora IBS/CBS - Simples Nacional</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=Montserrat:wght@600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300..800&family=Gelasio:wght@400&display=swap" rel="stylesheet">
 <style>
+  /* Estrutura do Oracle DESIGN.md (getdesign.md) com a paleta da Greentax:
+     escada de superfícies neutras em vez de sombras, uma cor de ação (o verde Greentax no lugar do
+     grafite), raios de 4px (botões), 6px (campos) e 8px (cartões), hierarquia pelo peso da fonte,
+     espaçamento entre letras zero e título em serifa. */
   :root {
+    /* Paleta Greentax */
     --verde-900: #0b3f21; --verde-800: #114e2a; --verde-700: #166936; --verde-400: #509f41;
     --verde-100: #e4efe3; --verde-050: #f2f7f1;
-    --tinta-900: #14181a; --tinta-800: #262c2f; --tinta-600: #4a5257; --tinta-500: #667075;
-    --filete: #dcdfdd; --filete-forte: #b9bfbb; --papel-2: #f6f7f5;
-    --bg: var(--papel-2); --card: #ffffff; --text: var(--tinta-800); --muted: var(--tinta-500); --line: var(--filete);
-    --accent: var(--verde-700); --accent-text: #ffffff; --ok: var(--verde-700); --ok-bg: var(--verde-100);
+    --tinta-900: #14181a; --tinta-800: #262c2f; --tinta-600: #4a5257; --tinta-500: #667075; --tinta-300: #a3aaa6;
+    /* Escada de superfícies (da mais clara para a mais escura) */
+    --canvas: #ffffff; --canvas-soft: #f6f7f5; --canvas-tint: #eff2ee; --canvas-warm: #e8eee6;
+    --filete: #dcdfdd; --divisor: #e6e9e6; --filete-forte: #b9bfbb; --papel-2: var(--canvas-soft);
+    /* Papéis */
+    --bg: var(--canvas-soft); --card: var(--canvas); --text: var(--tinta-900); --muted: var(--tinta-500);
+    --line: var(--filete); --accent: var(--verde-700); --accent-text: #ffffff; --acao-pressionada: var(--verde-800);
+    --foco: var(--verde-700); --ok: var(--verde-700); --ok-bg: var(--verde-100);
     --warn: #6b5310; --warn-bg: #fdf9ec; --warn-line: #c9a227; --err: #a4261d; --err-bg: #fbeeec;
-    --fonte: "Instrument Sans", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-    --fonte-titulo: Montserrat, "Segoe UI", Roboto, Arial, sans-serif;
+    --fonte: Inter, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    --fonte-titulo: var(--fonte);
+    --fonte-serifa: Georgia, Gelasio, "Times New Roman", serif;
+    --raio-botao: 4px; --raio-campo: 6px; --raio-cartao: 8px;
+    --largura: 1180px; --margem: 32px;
     color-scheme: light;
   }
+  @media (max-width: 770px) { :root { --margem: 16px; } }
   * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 var(--fonte); }
-  .topo { background: #fff; border-bottom: 1px solid var(--line); }
-  .topo-in { max-width: 1180px; margin: 0 auto; padding: 14px 16px; display: flex; align-items: center; gap: 16px; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 400 16px/1.4 var(--fonte); letter-spacing: 0; }
+
+  /* Cabeçalho: faixa branca, sem filete; o degrau para a faixa de abertura faz a separação. */
+  .topo { background: var(--canvas); }
+  .topo-in { max-width: var(--largura); margin: 0 auto; padding: 18px var(--margem); display: flex; align-items: center; gap: 18px; }
   .logo { display: block; height: 48px; width: auto; }
-  .aviso-base { background: var(--warn-bg); border-bottom: 1px solid var(--warn-line); color: var(--warn); }
-  .aviso-base > div { max-width: 1180px; margin: 0 auto; padding: 10px 16px; font-size: 14px; }
-  .aviso-base b { font-weight: 700; }
-  @media (max-width: 520px) { .logo { height: 38px; } .topo-app { font-size: 13px; } }
+  @media (max-width: 520px) { .logo { height: 38px; } .topo-app { font-size: 14px; } }
   .topo-sep { width: 1px; align-self: stretch; background: var(--line); }
-  .topo-app { font-weight: 500; color: var(--tinta-600); }
-  .intro { max-width: 1180px; margin: 0 auto; padding: 28px 16px 4px; }
-  .rotulo { margin: 0 0 8px; color: var(--verde-700); font-size: 12px; font-weight: 700;
-            text-transform: uppercase; letter-spacing: .14em; }
-  .intro h1 { margin: 0; font: 600 clamp(26px, 2.2vw + 14px, 36px)/1.15 var(--fonte-titulo);
-              letter-spacing: -.02em; color: var(--tinta-900); }
+  .topo-app { font: 600 16px/1.2 var(--fonte); color: var(--tinta-900); }
+  .aviso-base { background: var(--warn-bg); color: var(--warn); }
+  .aviso-base > div { max-width: var(--largura); margin: 0 auto; padding: 12px var(--margem); font-size: 14px; }
+  .aviso-base b { font-weight: 700; }
+
+  /* Faixa de abertura: de ponta a ponta, título em serifa. */
+  .intro { background: var(--canvas-warm); padding: 48px max(var(--margem), calc((100% - var(--largura)) / 2 + var(--margem))); }
+  .rotulo { margin: 0 0 12px; color: var(--verde-800); font: 600 14px/20px var(--fonte); }
+  .intro h1 { margin: 0; font: 400 clamp(30px, 2.4vw + 16px, 40px)/1.2 var(--fonte-serifa); color: var(--tinta-900); }
   .intro h1 em { font-style: normal; color: var(--verde-700); }
-  .intro p.sub { margin: 8px 0 0; color: var(--tinta-600); max-width: 720px; }
-  main { max-width: 1180px; margin: 0 auto; padding: 8px 16px 48px; }
-  .card { background: var(--card); border: 1px solid var(--line); border-top: 3px solid var(--verde-700);
-          padding: 20px; margin-top: 20px; }
-  .card h2 { margin: 0 0 14px; font: 600 18px/1.2 var(--fonte-titulo); letter-spacing: -.01em; color: var(--tinta-900); }
-  .grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
-  label { display: block; font-size: 13px; font-weight: 500; color: var(--tinta-600); margin-bottom: 5px; }
-  input, select { width: 100%; padding: 9px 11px; font: inherit; color: var(--text);
-                  background: #fff; border: 1px solid var(--filete-forte); border-radius: 0; }
-  input::placeholder { color: #9aa3a7; }
-  input:focus, select:focus { outline: 2px solid var(--verde-700); outline-offset: -1px; border-color: var(--verde-700); }
-  .hint { font-size: 12px; color: var(--muted); margin-top: 3px; }
+  .intro p.sub { margin: 18px 0 0; font: 400 18px/1.4 var(--fonte); color: var(--tinta-600); max-width: 720px; }
+
+  main { max-width: var(--largura); margin: 0 auto; padding: 16px var(--margem) 48px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--raio-cartao);
+          padding: 24px; margin-top: 32px; }
+  .card h2 { margin: 0 0 18px; font: 800 20px/1.2 var(--fonte); color: var(--tinta-900); }
+  .grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+
+  /* Campos */
+  label { display: block; font: 500 14px/1.2 var(--fonte); color: var(--tinta-900); margin-bottom: 6px; }
+  input, select { width: 100%; padding: 10px 12px; font: inherit; font-size: 15px; color: var(--text);
+                  background: var(--canvas); border: 1px solid var(--filete-forte); border-radius: var(--raio-campo); }
+  input::placeholder { color: var(--tinta-300); }
+  input:focus, select:focus { outline: 2px solid var(--foco); outline-offset: -1px; border-color: var(--foco); }
+  :focus-visible { outline: 2px solid var(--foco); outline-offset: 2px; }
+  .hint { font: 400 12px/1.5 var(--fonte); color: var(--muted); margin-top: 4px; }
+
+  /* Lista de cClassTrib: plana, com filete em vez de sombra. */
   .combo { position: relative; }
-  .combo input { padding-right: 30px; }
-  .combo-seta { position: absolute; right: 1px; top: 1px; bottom: 1px; width: 28px; padding: 0; border: 0;
+  .combo input { padding-right: 34px; }
+  .combo-seta { position: absolute; right: 1px; top: 1px; bottom: 1px; width: 32px; padding: 0; border: 0;
                 background: none; color: var(--muted); cursor: pointer; }
-  .combo-lista { position: absolute; z-index: 20; left: 0; top: calc(100% + 2px); width: max(100%, 460px);
+  .combo-lista { position: absolute; z-index: 20; left: 0; top: calc(100% + 4px); width: max(100%, 460px);
                  max-width: calc(100vw - 32px); max-height: 320px; overflow-y: auto; margin: 0; padding: 4px 0;
                  list-style: none; background: var(--card); border: 1px solid var(--filete-forte);
-                 box-shadow: 0 8px 24px rgba(20, 24, 26, .14); }
-  .combo-lista li { padding: 6px 10px; cursor: pointer; font-size: 13px; line-height: 1.35; }
+                 border-radius: var(--raio-campo); }
+  .combo-lista li { padding: 8px 12px; cursor: pointer; font-size: 14px; line-height: 1.35; }
   .combo-lista li b { font-variant-numeric: tabular-nums; margin-right: 6px; }
-  .combo-lista li:hover { background: var(--verde-050); }
+  .combo-lista li:hover { background: var(--canvas-tint); }
   .combo-lista li.atual { background: var(--verde-100); }
   .combo-lista li.ativo { background: var(--accent); color: var(--accent-text); }
   .combo-lista li.vazio { color: var(--muted); cursor: default; }
-  .campoNcm, .campoFatorR { margin-top: 10px; }
-  label.check { display: flex; align-items: flex-start; gap: 8px; margin: 0 0 6px; font-size: 14px;
+  .campoNcm { margin-top: 12px; }
+  label.check { display: flex; align-items: flex-start; gap: 8px; margin: 0 0 8px; font-size: 15px;
                 font-weight: 400; color: var(--text); cursor: pointer; }
   label.check input { width: auto; margin: 3px 0 0; accent-color: var(--verde-700); }
   label.check.desativado { color: var(--muted); cursor: not-allowed; }
+
   /* Painel "Campos do documento": o regime no vocabulário da nota e a apuração de cada tributo. */
-  .campos-doc { margin-top: 16px; padding: 12px 14px; border: 1px solid var(--line); background: var(--papel-2);
-                display: grid; gap: 6px 24px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
-  .campos-doc h3 { margin: 0 0 2px; font-size: 11px; font-weight: 700; color: var(--muted);
-                   text-transform: uppercase; letter-spacing: .1em; }
+  .campos-doc { margin-top: 18px; padding: 16px 20px; border-radius: var(--raio-cartao); background: var(--canvas-tint);
+                display: grid; gap: 8px 24px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+  .campos-doc h3 { margin: 0 0 2px; font: 600 12px/20px var(--fonte); color: var(--tinta-600); }
   .campos-doc p { margin: 0; font-size: 14px; }
   .campos-doc code { font: 600 13px/1.4 Consolas, "Courier New", monospace; color: var(--verde-800); }
   .campos-doc .fora { grid-column: 1 / -1; margin: 4px 0 0; }
+
   /* "i" com as alíquotas usadas: aparece ao passar o mouse ou ao focar pelo teclado. */
   .info-aliq { position: relative; display: inline-flex; align-items: center; justify-content: center;
                width: 16px; height: 16px; margin-left: 4px; border-radius: 50%; vertical-align: 1px;
                background: var(--verde-700); color: #fff; font: italic 700 11px/1 Georgia, serif; cursor: help; }
   .info-aliq.sem { background: var(--warn-line); }
-  .info-aliq:focus { outline: 2px solid var(--verde-700); outline-offset: 2px; }
+  .info-aliq:focus { outline: 2px solid var(--foco); outline-offset: 2px; }
   .info-tip { display: none; position: absolute; z-index: 30; left: -8px; top: calc(100% + 8px); width: 300px;
-              padding: 10px 12px; background: var(--tinta-900); color: #fff; font: 400 12.5px/1.45 var(--fonte);
-              font-style: normal; text-align: left; box-shadow: 0 8px 24px rgba(20, 24, 26, .25); }
+              padding: 12px 16px; background: var(--tinta-900); color: #fff; font: 400 13px/1.45 var(--fonte);
+              font-style: normal; text-align: left; border-radius: var(--raio-campo); }
   .info-tip::before { content: ""; position: absolute; left: 12px; top: -6px; border: 6px solid transparent;
                       border-top: 0; border-bottom-color: var(--tinta-900); }
   .info-tip b { color: #b9e0ae; font-weight: 600; }
   .info-aliq:hover .info-tip, .info-aliq:focus .info-tip { display: block; }
   .campoNcm .obrig { color: var(--warn); }
-  .campoAliq { margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--filete-forte);
-               display: grid; gap: 14px; grid-template-columns: 2fr 1fr 1fr; align-items: start; }
-  @media (max-width: 900px) { .campoAliq { grid-template-columns: 1fr 1fr; } .campoAliq > :first-child { grid-column: 1 / -1; } }
-  @media (max-width: 520px) { .campoAliq { grid-template-columns: 1fr; } }
-  .campoSemRedist { grid-column: 2 / -1; display: grid; gap: 14px; grid-template-columns: 1fr 1fr; }
-  .campoSemRedist .hint { grid-column: 1 / -1; margin-top: -8px; }
-  @media (max-width: 900px) { .campoSemRedist { grid-column: 1 / -1; } }
-  .campoIss { margin-top: 12px; display: grid; gap: 14px; grid-template-columns: repeat(3, 1fr); }
+
+  /* Linha de alíquotas do item (vem do bloco de Anexos). */
+  .aliqItem { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--divisor);
+              font-size: 14px; color: var(--tinta-600); }
+  .aliqItem b { color: var(--tinta-900); font-weight: 600; }
+  .aliqItem.sem { color: var(--warn); }
+
+  /* Bloco "Alíquotas do Simples (Anexos)". */
+  .anexos { margin-top: 18px; border: 1px solid var(--line); border-radius: var(--raio-cartao); background: var(--canvas); }
+  .anexos > summary { cursor: pointer; padding: 14px 20px; font: 800 16px/1.4 var(--fonte); color: var(--tinta-900); }
+  .anexos > summary .hint { display: inline; margin-left: 8px; font: 400 13px var(--fonte); }
+  .anexos-corpo { padding: 0 20px 20px; }
+  .anexos-topo { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+  .tabela-anexos td, .tabela-anexos th { white-space: normal; vertical-align: middle; }
+  .tabela-anexos th:nth-child(2), .tabela-anexos td:nth-child(2) { text-align: right; }
+  .tabela-anexos td:last-child, .tabela-anexos th:last-child { text-align: left; color: var(--muted); }
+  .tabela-anexos input { width: 120px; padding: 6px 10px; text-align: right; }
+  .tabela-anexos input[readonly] { background: var(--canvas-soft); color: var(--tinta-600); border-color: var(--line); }
+  .tabela-anexos tr.usado { background: var(--verde-050); }
+  .tabela-anexos tr.usado td:first-child { font-weight: 700; color: var(--verde-800); }
+  .tabela-anexos tr.usado td:last-child { color: var(--verde-800); }
+
+  /* Ações em texto: link verde, sem sublinhado (sublinha só ao passar o mouse). */
+  button.ref, button.detalhar, button.explicar { border: 0; background: none; color: var(--accent); padding: 0;
+               font-weight: 500; text-decoration: none; border-radius: 0; }
+  button.ref { margin-top: 12px; font-size: 14px; }
+  button.detalhar { margin-top: 6px; font-size: 13px; }
+  button.explicar { padding: 0 4px; font-size: 13px; }
+  button.ref:hover, button.detalhar:hover, button.explicar:hover { background: none; text-decoration: underline; }
+  .item input[readonly] { background: var(--canvas-soft); color: var(--tinta-600); border-color: var(--line); }
+  .baseComposicao { margin-top: 8px; font-size: 13px; color: var(--verde-800); }
+
+  /* Janela da base detalhada: cartão com filete, sem sombra. */
+  dialog.dlg-base { border: 1px solid var(--line); border-radius: var(--raio-cartao); padding: 0; overflow: hidden;
+                    width: min(780px, calc(100vw - 32px)); color: var(--text); background: var(--canvas); }
+  dialog.dlg-base::backdrop { background: rgba(20, 24, 26, .45); }
+  .dlg-corpo { padding: 24px; max-height: calc(100vh - 140px); overflow-y: auto; }
+  .dlg-corpo h3 { margin: 0 0 6px; font: 800 20px/1.2 var(--fonte); color: var(--tinta-900); }
+  .campos-base td, .campos-base th { white-space: normal; vertical-align: middle; }
+  .campos-base th:nth-child(n+2), .campos-base td:nth-child(n+2) { text-align: center; }
+  .campos-base td:nth-child(2) { text-align: right; }
+  .campos-base tr.grupo td { font-weight: 700; color: var(--verde-800); background: var(--verde-050); text-align: left; }
+  .campos-base code { color: var(--muted); font-size: 12px; margin-left: 6px; }
+  .campos-base input { width: 150px; padding: 6px 10px; text-align: right; }
+  .campos-base input.invalido { border-color: var(--err); outline-color: var(--err); }
+  .marca { display: inline-block; padding: 1px 8px; font-size: 12px; font-weight: 600; border-radius: var(--raio-botao);
+           background: var(--verde-100); color: var(--verde-800); }
+  .dlg-totais { margin-top: 16px; }
+  .dlg-acoes { display: flex; justify-content: flex-end; gap: 12px; padding: 16px 24px; background: var(--canvas-tint); }
+
+  .campoIss { margin-top: 14px; display: grid; gap: 16px; grid-template-columns: repeat(3, 1fr); }
   @media (max-width: 900px) { .campoIss { grid-template-columns: 1fr; } }
-  .campoNbs { margin-top: 10px; }
-  .item { border: 1px solid var(--line); background: var(--papel-2); padding: 14px; margin-bottom: 14px; }
-  .item-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
-  .item-head strong { font: 600 14px var(--fonte-titulo); color: var(--verde-800); }
+  .campoNbs { margin-top: 12px; }
+
+  /* Item: um degrau abaixo do cartão, sem filete. */
+  .item { background: var(--canvas-soft); border: 1px solid var(--divisor); border-radius: var(--raio-cartao);
+          padding: 20px; margin-bottom: 16px; }
+  .item-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+  .item-head strong { font: 800 16px/1.2 var(--fonte); color: var(--verde-800); }
   .item .grid { grid-template-columns: 2fr 2fr 1fr 1fr; }
   @media (max-width: 900px) { .item .grid { grid-template-columns: 1fr 1fr; } }
   @media (max-width: 520px) { .item .grid { grid-template-columns: 1fr; } }
-  button { font: inherit; font-weight: 500; border-radius: 0; padding: 10px 18px; cursor: pointer;
-           border: 1px solid var(--verde-700); background: #fff; color: var(--verde-700); }
-  button:hover { background: var(--verde-050); }
-  button.primary { background: var(--verde-700); color: #fff; font-weight: 600; padding: 11px 28px; }
-  button.primary:hover { background: var(--verde-800); border-color: var(--verde-800); }
-  .combo-seta:hover, button.link:hover, button.explicar:hover { background: none; }
+
+  /* Botões: uma cor de ação (verde Greentax), raio 4px, 10px 16px. O secundário é contorno em tinta. */
+  button { font: 500 14px/1.2 var(--fonte); border-radius: var(--raio-botao); padding: 10px 16px; cursor: pointer;
+           border: 1px solid var(--tinta-900); background: transparent; color: var(--tinta-900); }
+  button:hover { background: rgba(20, 24, 26, .08); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); padding: 10px 24px; }
+  button.primary:hover, button.primary:active { background: var(--acao-pressionada); border-color: var(--acao-pressionada); }
+  button:active { background: rgba(20, 24, 26, .14); }
+  .combo-seta:hover, button.link:hover, button.combo-seta:active { background: none; }
   button.link { border: 0; background: none; color: var(--err); padding: 2px 6px; font-size: 13px; }
-  button:disabled { opacity: .6; cursor: wait; }
-  .label-acao { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 5px; }
+  button:disabled, button.primary:disabled { background: var(--canvas-soft); color: var(--tinta-300);
+           border-color: var(--line); cursor: not-allowed; }
+  .label-acao { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
   .label-acao label { margin-bottom: 0; }
-  button.mini { padding: 1px 10px; font-size: 12px; }
-  .actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 4px; }
-  .msg { padding: 12px 14px; margin-top: 14px; border-left: 4px solid currentColor; }
-  .msg.err { background: var(--err-bg); color: var(--err); }
-  .msg.warn { background: var(--warn-bg); color: var(--warn); border-left-color: var(--warn-line); }
-  .msg.ok { background: var(--ok-bg); color: var(--ok); }
+  button.mini { padding: 3px 10px; font-size: 12px; }
+  .actions { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 8px; }
+
+  /* Mensagens: superfície tingida com raio de cartão. */
+  .msg { padding: 12px 18px; margin-top: 16px; border-radius: var(--raio-cartao); border: 1px solid transparent; }
+  .msg.err { background: var(--err-bg); color: var(--err); border-color: #f0cfca; }
+  .msg.warn { background: var(--warn-bg); color: var(--warn); border-color: #efe0a8; }
+  .msg.ok { background: var(--ok-bg); color: var(--ok); border-color: #c9dfc5; }
+  .msg ul { margin: 6px 0 0; padding-left: 18px; }
   .card-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;
-               margin-bottom: 14px; }
+               margin-bottom: 18px; }
   .card-head h2 { margin: 0; }
-  .importar { display: flex; align-items: center; gap: 10px; }
+  .importar { display: flex; align-items: center; gap: 12px; }
   .importar .hint { margin: 0; }
-  #importInfo { margin: 0 0 14px; }
+  #importInfo { margin: 0 0 16px; }
   #importInfo p { margin: 0; }
   body.arrastando main { outline: 3px dashed var(--verde-400); outline-offset: -6px; }
-  .msg ul { margin: 6px 0 0; padding-left: 18px; }
-  .totais { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
-  .tot { border: 1px solid var(--line); background: var(--papel-2); padding: 12px 14px; }
-  .tot span { display: block; font-size: 11px; font-weight: 700; color: var(--muted);
-              text-transform: uppercase; letter-spacing: .1em; }
-  .tot b { font: 600 21px/1.3 var(--fonte-titulo); font-variant-numeric: tabular-nums; color: var(--tinta-900); }
-  .tot.main { background: var(--verde-700); border-color: var(--verde-700); }
-  .tot.main span { color: rgba(255, 255, 255, .78); }
+
+  /* Totais: painéis na escada; o principal em verde Greentax, como as faixas fortes do Oracle. */
+  .totais { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
+  .tot { background: var(--canvas-tint); border-radius: var(--raio-cartao); padding: 16px 20px; }
+  .tot span { display: block; font: 600 12px/20px var(--fonte); color: var(--tinta-600); }
+  .tot b { font: 800 22px/1.3 var(--fonte); font-variant-numeric: tabular-nums; color: var(--tinta-900); }
+  .tot.main { background: var(--verde-700); }
+  .tot.main span { color: rgba(255, 255, 255, .82); }
   .tot.main b { color: #fff; }
-  .table-wrap { overflow-x: auto; margin-top: 14px; }
-  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
-  th, td { text-align: right; padding: 7px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+
+  /* Tabelas: cabeçalho em superfície tingida, linhas com filete. */
+  .table-wrap { overflow-x: auto; margin-top: 16px; }
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: 15px; }
+  th, td { text-align: right; padding: 10px 12px; border-bottom: 1px solid var(--line); white-space: nowrap; }
   th:first-child, td:first-child, th:nth-child(2), td:nth-child(2) { text-align: left; }
-  th { font-size: 11px; color: var(--muted); font-weight: 700; text-transform: uppercase; letter-spacing: .08em;
-       border-bottom: 2px solid var(--verde-700); }
-  .badge { display: inline-block; padding: 2px 8px; font-size: 12px; font-weight: 600; }
+  th { font: 600 12px/20px var(--fonte); color: var(--tinta-600); background: var(--canvas-tint); }
+  .badge { display: inline-block; padding: 2px 8px; font-size: 12px; font-weight: 600; border-radius: var(--raio-botao); }
   .b-ok { background: var(--ok-bg); color: var(--ok); }
   .b-warn { background: var(--warn-bg); color: var(--warn); }
   .b-err { background: var(--err-bg); color: var(--err); }
@@ -156,16 +232,17 @@
   .memoria-item dl { margin: 6px 0 2px; display: grid; grid-template-columns: max-content 1fr; gap: 4px 10px; }
   .memoria-item dt { font-weight: 600; }
   .memoria-item dd { margin: 0; color: var(--muted); }
-  button.explicar { border: 0; background: none; color: var(--accent); padding: 0 4px; font-size: 12px;
-                    text-decoration: underline; }
-  .explicacao { margin: 4px 0 6px; padding: 6px 10px; border-left: 3px solid currentColor;
+  .explicacao { margin: 4px 0 6px; padding: 8px 12px; border-left: 3px solid currentColor;
                 color: var(--text); background: var(--card); font-size: 13px; }
   .explicacao b { display: block; }
-  footer { background: var(--verde-900); color: rgba(255, 255, 255, .72); font-size: 13px; }
-  .rodape-in { max-width: 1180px; margin: 0 auto; padding: 20px 16px; display: flex; flex-wrap: wrap;
+
+  /* Rodapé: faixa verde-escura da Greentax, de ponta a ponta. */
+  footer { background: var(--verde-900); color: rgba(255, 255, 255, .78); font: 400 12px/20px var(--fonte); }
+  .rodape-in { max-width: var(--largura); margin: 0 auto; padding: 24px var(--margem); display: flex; flex-wrap: wrap;
                gap: 8px 16px; justify-content: space-between; align-items: center; }
   .logo-rodape { display: block; height: 40px; width: auto; }
-  footer a { color: #fff; }
+  footer a { color: #fff; text-decoration: none; }
+  footer a:hover { text-decoration: underline; }
   [hidden] { display: none !important; }
 </style>
 </head>
@@ -253,6 +330,50 @@
         </div>
       </div>
       <div id="camposDoc" class="campos-doc" hidden></div>
+      <!-- Alíquotas do Simples: uma linha por Anexo, valem para todos os itens da operação. -->
+      <details id="blocoAnexos" class="anexos">
+        <summary>Alíquotas do Simples (Anexos) <span id="resumoAnexos" class="hint"></span></summary>
+        <div class="anexos-corpo">
+          <div class="anexos-topo">
+            <div>
+              <label for="fonteAliq">Fonte das alíquotas</label>
+              <select id="fonteAliq">
+                <option value="faixa1">1ª faixa (Resolução CGSN nº 190/2026), pelo ano da operação</option>
+                <option value="empresa">Informar as alíquotas da empresa (PGDAS-D)</option>
+              </select>
+              <div class="hint" id="hintFonte"></div>
+            </div>
+            <div id="campoFatorR" hidden>
+              <label for="fatorR">Fator "r" da empresa</label>
+              <select id="fatorR">
+                <option value="">Selecione...</option>
+                <option value="0">Menor que 28%</option>
+                <option value="1">28% ou mais</option>
+              </select>
+              <div class="hint">Vale para a operação inteira.</div>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table class="tabela-anexos">
+              <thead>
+                <tr>
+                  <th>Anexo</th><th>CBS (%)</th><th>IBS (%)</th>
+                  <th class="soNfse" hidden>CBS sem redistribuição do ISS (%)</th>
+                  <th class="soNfse" hidden>IBS sem redistribuição do ISS (%)</th>
+                  <th>Usado por</th>
+                </tr>
+              </thead>
+              <tbody id="linhasAnexos"></tbody>
+            </table>
+          </div>
+          <div class="hint soNfse" hidden>O par sem redistribuição do ISS (Anexos III a V) vale quando o ISS fica fora
+            do cálculo do Simples (ISS retido, imunidade, exportação, isenção municipal). Em branco, vale o par com
+            redistribuição.</div>
+          <button type="button" class="ref" id="verReferencia" aria-expanded="false">Ver a tabela de referência da
+            1ª faixa (2027 a 2033)</button>
+          <div id="tabelaReferencia" class="table-wrap" hidden></div>
+        </div>
+      </details>
     </section>
 
     <section class="card">
@@ -294,6 +415,31 @@
   </div>
 </footer>
 
+<dialog id="dlgBase" class="dlg-base" aria-labelledby="dlgBaseTitulo">
+  <div class="dlg-corpo">
+    <h3 id="dlgBaseTitulo">Base de cálculo detalhada</h3>
+    <div class="hint" id="dlgBaseSub"></div>
+    <div class="table-wrap">
+      <table class="campos-base">
+        <thead><tr><th>Campo</th><th>Valor (R$)</th><th>Regular</th><th>IS</th><th>RBSN</th></tr></thead>
+        <tbody id="dlgBaseLinhas"></tbody>
+      </table>
+    </div>
+    <p class="hint">Quando um campo exibe um marcador, o valor dele compõe a base ou a receita bruta indicada.
+      No Simples Nacional, a base de cálculo é definida pela aplicação do efeito do cClassTrib (tpRBSN) sobre a
+      RBSN; as bases Regular e do IS são só informativas nesta calculadora.<br>
+      <span class="marca">Regular</span> base de cálculo do IBS e da CBS ·
+      <span class="marca">IS</span> base de cálculo do Imposto Seletivo ·
+      <span class="marca">RBSN</span> receita bruta do Simples Nacional</p>
+    <div class="totais dlg-totais" id="dlgBaseTotais"></div>
+    <div class="msg err" id="dlgBaseErro" hidden></div>
+  </div>
+  <div class="dlg-acoes">
+    <button type="button" id="dlgBaseLimpar">Limpar</button>
+    <button type="button" id="dlgBaseCancelar">Cancelar</button>
+    <button type="button" class="primary" id="dlgBaseConfirmar">Confirmar</button>
+  </div>
+</dialog>
 
 <template id="tplItem">
   <div class="item">
@@ -309,14 +455,6 @@
         </label>
         <select class="cAtivSN"></select>
         <div class="hint descAtividade"></div>
-        <div class="campoFatorR" hidden>
-          <label>Fator "r" da empresa</label>
-          <select class="fatorR">
-            <option value="">Selecione...</option>
-            <option value="0">Menor que 28%</option>
-            <option value="1">28% ou mais</option>
-          </select>
-        </div>
       </div>
       <div class="campoClassTrib">
         <label>Classificação tributária (cClassTrib)</label>
@@ -342,12 +480,14 @@
         <label>Base de cálculo (R$)</label>
         <input class="baseCalculo" inputmode="decimal" placeholder="0,00">
         <div class="hint hintBase">Sem o Imposto Seletivo</div>
+        <button type="button" class="detalhar">Detalhar base de cálculo</button>
       </div>
       <div class="soNfe">
         <label title="Imposto Seletivo">Imp. Seletivo (R$)</label>
         <input class="valorIS" inputmode="decimal" placeholder="0,00">
       </div>
     </div>
+    <div class="baseComposicao" hidden></div>
     <div class="campoIss soNfse" hidden>
       <div>
         <label>Tributação do ISS</label>
@@ -377,38 +517,8 @@
         </select>
       </div>
     </div>
-    <!-- Alíquotas da 1ª faixa, preenchidas automaticamente (ver o "i" ao lado da atividade). -->
-    <input type="hidden" class="pIBSSN">
-    <input type="hidden" class="pCBSSN">
-    <div class="campoAliq">
-      <div>
-        <label>Alíquotas de IBS e CBS</label>
-        <select class="origemAliq">
-          <option value="faixa1">1ª faixa do Simples (automática)</option>
-          <option value="empresa">Informar as alíquotas da empresa</option>
-        </select>
-      </div>
-      <div class="campoAliqEmpresa" hidden>
-        <label>IBS (%)</label>
-        <input class="pIBSEmpresa" inputmode="decimal" maxlength="40">
-      </div>
-      <div class="campoAliqEmpresa" hidden>
-        <label>CBS (%)</label>
-        <input class="pCBSEmpresa" inputmode="decimal" maxlength="40">
-      </div>
-      <div class="campoSemRedist" hidden>
-        <div>
-          <label>IBS sem redistribuição do ISS (%)</label>
-          <input class="pIBSSemRedist" inputmode="decimal" maxlength="40" placeholder="opcional">
-        </div>
-        <div>
-          <label>CBS sem redistribuição do ISS (%)</label>
-          <input class="pCBSSemRedist" inputmode="decimal" maxlength="40" placeholder="opcional">
-        </div>
-        <div class="hint">Usadas quando o ISS fica fora do cálculo do Simples (ISS retido, imunidade, exportação,
-          isenção municipal). Em branco, valem as alíquotas acima.</div>
-      </div>
-    </div>
+    <!-- Alíquotas do item: vêm do bloco "Alíquotas do Simples (Anexos)", pelo Anexo da atividade. -->
+    <div class="aliqItem"></div>
   </div>
 </template>
 
@@ -472,7 +582,7 @@
       sel.appendChild(o);
     });
     if (atividades.some(function (a) { return a.codigo === atual; })) sel.value = atual;
-    aplicarAliquotaPadrao(sel.closest('.item'));
+    atualizarAnexos();
   }
 
   var TABELA_1A_FAIXA = {
@@ -492,21 +602,131 @@
     for (var i = 0; i < atividades.length; i++) if (atividades[i].codigo === cod) return atividades[i];
     return null;
   }
+  // Anexo do item: o da atividade; nas sujeitas ao fator "r", o que o fator "r" da operação indica.
   function anexoDoItem(el) {
     var a = atividadeDoItem(el);
-    var campo = el.querySelector('.campoFatorR');
-    campo.hidden = !(a && a.sujeitaFatorR);
     if (!a) return null;
     if (a.sujeitaFatorR) {
-      var opts = el.querySelector('.fatorR').options;
-      opts[1].textContent = 'Menor que 28% (Anexo ' + a.anexoSemFatorR + ')';
-      opts[2].textContent = '28% ou mais (Anexo ' + a.anexoComFatorR + ')';
-      var fr = el.querySelector('.fatorR').value;
+      var fr = $('fatorR').value;
       return fr === '1' ? a.anexoComFatorR : fr === '0' ? a.anexoSemFatorR : null;
     }
     return a.anexoSemFatorR || null;
   }
-  function comVirgula(v) { return v.replace('.', ','); }
+  function comVirgula(v) { return String(v).replace('.', ','); }
+
+  // ---------- alíquotas do Simples por Anexo (valem para a operação inteira) ----------
+  var ANEXOS = ['I', 'II', 'III', 'IV', 'V'];
+  var fonteAtual = 'faixa1';
+  var xmlSemAnexo = null;  // alíquotas do XML de item cujo Anexo depende do fator "r" ainda não informado
+  function anoOperacao() { return Number(($('data').value || '').slice(0, 4)); }
+  function faixa1(anexo) {
+    var ano = anoOperacao();
+    var t = TABELA_1A_FAIXA[anexo];
+    return (t && t[ano === 2028 ? 2027 : ano]) || null;  // [CBS, IBS]
+  }
+  function daEmpresa() { return fonteAtual === 'empresa'; }
+  function linhaAnexo(anexo) { return $('linhasAnexos').querySelector('tr[data-anexo="' + anexo + '"]'); }
+  function inputsAnexos() { return $('linhasAnexos').querySelectorAll('input'); }
+  // Alíquotas que o cálculo usa para o Anexo (texto com ponto decimal; '' quando não informadas).
+  function aliquotasDoAnexo(anexo) {
+    if (!anexo) return null;
+    if (!daEmpresa()) {
+      var l = faixa1(anexo);
+      return l ? { pCBS: l[0], pIBS: l[1], semCBS: l[0], semIBS: l[1], origem: 'faixa1' } : null;
+    }
+    var tr = linhaAnexo(anexo);
+    if (!tr) return null;
+    function v(c) { var i = tr.querySelector(c); return i ? paraDecimal(i.value) : ''; }
+    return { pCBS: v('.aCBS'), pIBS: v('.aIBS'), semCBS: v('.aSemCBS'), semIBS: v('.aSemIBS'), origem: 'empresa' };
+  }
+  function montarTabelaAnexos() {
+    $('linhasAnexos').innerHTML = ANEXOS.map(function (a) {
+      var iss = ANEXOS_COM_ISS.indexOf(a) >= 0;
+      function campo(classe, rotulo) {
+        return '<input class="' + classe + '" inputmode="decimal" maxlength="40" aria-label="' + rotulo +
+          ' — Anexo ' + a + '">';
+      }
+      return '<tr data-anexo="' + a + '"><td>Anexo ' + a + '</td>' +
+        '<td>' + campo('aCBS', 'CBS (%)') + '</td><td>' + campo('aIBS', 'IBS (%)') + '</td>' +
+        '<td class="soNfse" hidden>' + (iss ? campo('aSemCBS', 'CBS sem redistribuição do ISS (%)') : '—') + '</td>' +
+        '<td class="soNfse" hidden>' + (iss ? campo('aSemIBS', 'IBS sem redistribuição do ISS (%)') : '—') + '</td>' +
+        '<td class="usadoPor"></td></tr>';
+    }).join('');
+  }
+  function escreverAnexo(anexo, pCBS, pIBS) {
+    var tr = linhaAnexo(anexo);
+    tr.querySelector('.aCBS').value = comVirgula(pCBS);
+    tr.querySelector('.aIBS').value = comVirgula(pIBS);
+  }
+  // Troca a fonte. As alíquotas da empresa ficam guardadas enquanto a 1ª faixa está em uso; ao informar as da
+  // empresa pela primeira vez (ou com limpar), CBS e IBS partem da 1ª faixa e o par sem redistribuição fica vazio.
+  function definirFonte(modo, limpar) {
+    var inputs = inputsAnexos();
+    if (fonteAtual === 'empresa' && modo === 'faixa1') {
+      inputs.forEach(function (i) { i.dataset.empresa = i.value; });
+    }
+    if (modo === 'empresa' && (fonteAtual !== 'empresa' || limpar)) {
+      inputs.forEach(function (i) {
+        if (!limpar && i.dataset.empresa != null) { i.value = i.dataset.empresa; return; }
+        var l = faixa1(i.closest('tr').dataset.anexo);
+        i.value = /aSem/.test(i.className) || !l ? '' : comVirgula(/CBS/.test(i.className) ? l[0] : l[1]);
+      });
+    }
+    if (limpar) inputs.forEach(function (i) { delete i.dataset.empresa; });
+    fonteAtual = modo;
+    $('fonteAliq').value = modo;
+    $('blocoAnexos').open = modo === 'empresa';
+    atualizarAnexos();
+  }
+  // Atualiza o bloco (fator "r", Anexos em uso, valores da 1ª faixa) e a linha de alíquotas de cada item.
+  function atualizarAnexos() {
+    var r = regimeDoDocumento();
+    var bloco = $('blocoAnexos');
+    bloco.hidden = !!(r && (!r.calcula || r.somenteReceita));
+    var emp = daEmpresa();
+    var itens = itensEl.querySelectorAll('.item');
+
+    var sujeita = null;
+    itens.forEach(function (el) { var a = atividadeDoItem(el); if (a && a.sujeitaFatorR && !sujeita) sujeita = a; });
+    $('campoFatorR').hidden = !sujeita;
+    if (sujeita) {
+      $('fatorR').options[1].textContent = 'Menor que 28% (Anexo ' + sujeita.anexoSemFatorR + ')';
+      $('fatorR').options[2].textContent = '28% ou mais (Anexo ' + sujeita.anexoComFatorR + ')';
+      // O fator "r" fica no bloco: abre-o enquanto falta informá-lo, para o campo não ficar escondido.
+      if (!$('fatorR').value && !bloco.hidden) bloco.open = true;
+    }
+
+    var uso = {};
+    itens.forEach(function (el, i) {
+      var a = anexoDoItem(el);
+      if (a) (uso[a] = uso[a] || []).push(i + 1);
+    });
+    ANEXOS.forEach(function (a) {
+      var tr = linhaAnexo(a);
+      var l = faixa1(a);
+      tr.classList.toggle('usado', !!uso[a]);
+      tr.querySelector('.usadoPor').textContent = uso[a]
+        ? (uso[a].length > 1 ? 'itens ' : 'item ') + uso[a].join(', ') : '';
+      tr.querySelectorAll('input').forEach(function (inp) {
+        var sem = /aSem/.test(inp.className);
+        var ref = l ? (/CBS/.test(inp.className) ? l[0] : l[1]) : '';
+        inp.readOnly = !emp;
+        if (!emp) inp.value = ref ? comVirgula(ref) : '';
+        inp.placeholder = !emp ? '—' : sem ? 'opcional' : ref ? 'ex.: ' + comVirgula(ref) : '';
+      });
+    });
+
+    var ano = anoOperacao();
+    var usados = ANEXOS.filter(function (a) { return uso[a]; });
+    $('resumoAnexos').textContent = '— ' + (emp ? 'alíquotas da empresa' : '1ª faixa' +
+      (faixa1('I') ? ' de ' + ano : ' (sem tabela para ' + (ano || 'esta data') + ')')) +
+      (usados.length ? ' · em uso: Anexo ' + usados.join(', ') : '');
+    $('hintFonte').textContent = emp
+      ? 'Informe as alíquotas efetivas do período (PGDAS-D) dos Anexos em uso; os demais podem ficar como estão.'
+      : 'Valem enquanto a receita bruta em 12 meses não passar de R$ 180.000,00. Acima disso, a alíquota efetiva ' +
+        'depende do RBT12: informe as da empresa.';
+    itens.forEach(aplicarAliquotaPadrao);
+  }
 
   // ---------- NFS-e ----------
   var ANEXOS_COM_ISS = ['III', 'IV', 'V'];
@@ -604,10 +824,8 @@
     }
     $('calcular').disabled = !!r && !r.calcula;
     $('calcular').title = r && !r.calcula ? r.motivo : '';
-    // Só a receita bruta: as alíquotas de IBS e CBS não entram no cálculo.
-    itensEl.querySelectorAll('.item').forEach(function (el) {
-      el.querySelector('.campoAliq').hidden = !!(r && r.somenteReceita);
-    });
+    // Só a receita bruta: as alíquotas de IBS e CBS não entram no cálculo (o bloco some).
+    atualizarAnexos();
   }
   function ehDocumento() { return !!$('tpDoc').value; }
 
@@ -628,55 +846,48 @@
         ? 'Valor do serviço menos descontos incondicionais' : 'Sem o Imposto Seletivo';
       el.querySelector('.campoRetIss').hidden = el.querySelector('.tribISSQN').value !== '1';
       descreverClassTrib(el.querySelector('.cClassTrib'));
-      aplicarAliquotaPadrao(el);
+      aplicarDetalhe(el);
     });
     renumerar();
+    atualizarAnexos();
   }
 
   function aplicarAliquotaPadrao(el) {
     if (!el) return;
     var icone = el.querySelector('.info-aliq');
     var tip = el.querySelector('.info-tip');
+    var linhaItem = el.querySelector('.aliqItem');
     var anexo = anexoDoItem(el);
     var ativ = atividadeDoItem(el);
     el.querySelector('.descAtividade').textContent = ativ ? ativ.descricao : '';
-    var ano = Number(($('data').value || '').slice(0, 4));
-    var linha = anexo && TABELA_1A_FAIXA[anexo] && TABELA_1A_FAIXA[anexo][ano === 2028 ? 2027 : ano];
-    el.querySelector('.pCBSSN').value = linha ? linha[0] : '';
-    el.querySelector('.pIBSSN').value = linha ? linha[1] : '';
-
-    // Alíquotas informadas pela empresa: valem no lugar das da 1ª faixa.
-    var daEmpresa = el.querySelector('.origemAliq').value === 'empresa';
-    el.querySelectorAll('.campoAliqEmpresa').forEach(function (c) { c.hidden = !daEmpresa; });
-    el.querySelector('.pIBSEmpresa').placeholder = linha ? 'ex.: ' + comVirgula(linha[1]) : 'ex.: 0,0102';
-    el.querySelector('.pCBSEmpresa').placeholder = linha ? 'ex.: ' + comVirgula(linha[0]) : 'ex.: 0,9258';
-    // NFS-e: par sem redistribuição do ISS (anexos III a V) e benefício municipal (atividades 12 e 13).
-    el.querySelector('.campoSemRedist').hidden = !(ehNfse() && daEmpresa && ANEXOS_COM_ISS.indexOf(anexo) >= 0);
+    // NFS-e: benefício municipal só nas atividades 12 e 13.
     el.querySelector('.campoBenefMun').hidden = !(ehNfse() && ativ && ATIVIDADES_BENEFICIO_MUNICIPAL.indexOf(ativ.codigo) >= 0);
-    if (daEmpresa) {
-      var ibsInf = el.querySelector('.pIBSEmpresa').value.trim();
-      var cbsInf = el.querySelector('.pCBSEmpresa').value.trim();
-      icone.classList.toggle('sem', !ibsInf || !cbsInf);
-      tip.innerHTML = ibsInf && cbsInf
-        ? 'Alíquotas usadas no cálculo:<br>IBS <b>' + esc(ibsInf) + '%</b> · CBS <b>' + esc(cbsInf) + '%</b><br>' +
-          'Informadas pela empresa (PGDAS-D).'
-        : 'Informe as alíquotas de IBS e CBS da empresa abaixo.';
-      return;
-    }
 
-    icone.classList.toggle('sem', !linha);
-    if (!linha) {
-      var a = atividadeDoItem(el);
-      tip.textContent = !a ? 'Escolha a atividade para ver as alíquotas usadas.'
-        : a.sujeitaFatorR && !el.querySelector('.fatorR').value ? 'Informe o fator "r" para ver as alíquotas usadas.'
-        : !anexo ? 'Atividade sem anexo do Simples: não há alíquota de IBS e CBS.'
+    var r = regimeDoDocumento();
+    var ano = anoOperacao();
+    var al = aliquotasDoAnexo(anexo);
+    var temAliq = !!(al && al.pIBS && al.pCBS);
+    var msg = r && r.somenteReceita ? 'Só a receita bruta: as alíquotas de IBS e CBS não entram no cálculo.'
+      : !ativ ? 'Escolha a atividade para ver as alíquotas usadas.'
+      : ativ.sujeitaFatorR && !$('fatorR').value ? 'Informe o fator "r" no bloco "Alíquotas do Simples" para definir o Anexo.'
+      : !anexo ? 'Atividade sem anexo do Simples: não há alíquota de IBS e CBS.'
+      : !temAliq ? (daEmpresa() ? 'Informe as alíquotas de IBS e CBS do Anexo ' + anexo + ' no bloco "Alíquotas do Simples".'
         : 'Não há alíquota de 1ª faixa do Anexo ' + anexo + ' para ' + (ano || 'esta data') +
-          ' (a tabela oficial vai de 2027 a 2033).';
+          ' (a tabela oficial vai de 2027 a 2033).')
+      : '';
+    var semAliq = !!msg && !(r && r.somenteReceita);
+    icone.classList.toggle('sem', semAliq);
+    linhaItem.classList.toggle('sem', semAliq);
+    if (msg) {
+      tip.textContent = msg;
+      linhaItem.textContent = msg;
       return;
     }
-    tip.innerHTML = 'Alíquotas usadas no cálculo:<br>' +
-      'IBS <b>' + comVirgula(linha[1]) + '%</b> · CBS <b>' + comVirgula(linha[0]) + '%</b><br>' +
-      '1ª faixa do Anexo ' + esc(anexo) + ' em ' + ano + ' (Resolução CGSN nº 190/2026).';
+    var origem = al.origem === 'faixa1' ? '1ª faixa de ' + ano + ', Resolução CGSN nº 190/2026'
+      : 'informadas pela empresa, PGDAS-D';
+    var valores = 'IBS <b>' + esc(comVirgula(al.pIBS)) + '%</b> · CBS <b>' + esc(comVirgula(al.pCBS)) + '%</b>';
+    tip.innerHTML = 'Alíquotas usadas no cálculo:<br>' + valores + '<br>Anexo ' + esc(anexo) + ', ' + origem + '.';
+    linhaItem.innerHTML = 'Anexo <b>' + esc(anexo) + '</b> · ' + valores + ' <span>(' + esc(origem) + ')</span>';
   }
   function carregarClassTribs() {
     if (!$('data').value || !$('tpDoc').value) {
@@ -797,25 +1008,165 @@
   }
   function adicionarItem() {
     var el = $('tplItem').content.firstElementChild.cloneNode(true);
-    el.querySelector('.cAtivSN').addEventListener('change', function () { aplicarAliquotaPadrao(el); });
-    el.querySelector('.fatorR').addEventListener('change', function () { aplicarAliquotaPadrao(el); });
-    el.querySelector('.origemAliq').addEventListener('change', function () {
-      aplicarAliquotaPadrao(el);
-      if (this.value === 'empresa') el.querySelector('.pIBSEmpresa').focus();
-    });
-    ['.pIBSEmpresa', '.pCBSEmpresa'].forEach(function (s) {
-      el.querySelector(s).addEventListener('input', function () { aplicarAliquotaPadrao(el); });
-    });
+    el.querySelector('.cAtivSN').addEventListener('change', atualizarAnexos);
     preencherAtividades(el.querySelector('.cAtivSN'));
     var ct = el.querySelector('.cClassTrib');
     ligarComboClassTrib(ct);
-    el.querySelector('.remover').addEventListener('click', function () { el.remove(); renumerar(); });
+    el.querySelector('.remover').addEventListener('click', function () { el.remove(); renumerar(); atualizarAnexos(); });
     el.querySelector('.tribISSQN').addEventListener('change', function () {
       el.querySelector('.campoRetIss').hidden = this.value !== '1';
     });
+    el.querySelector('.detalhar').addEventListener('click', function () { abrirDetalhe(el); });
     itensEl.appendChild(el);
     ajustarDocumento();
   }
+
+  // ---- Base de cálculo detalhada (janela "Detalhar base de cálculo"), nos moldes do simulador oficial.
+  // b: bases que o campo compõe (R = regular do IBS/CBS, IS = Imposto Seletivo, RBSN = receita bruta do
+  // Simples). Só a RBSN vai para a API, como baseCalculo; as outras duas são informativas.
+  var CAMPOS_BASE = {
+    nfe: [
+      { g: '+', id: 'vProd', nome: 'Valor bruto do produto', b: ['R', 'IS', 'RBSN'] },
+      { g: '+', id: 'vFrete', nome: 'Frete', b: ['R', 'IS', 'RBSN'] },
+      { g: '+', id: 'vSeg', nome: 'Seguro', b: ['R', 'IS', 'RBSN'] },
+      { g: '+', id: 'vOutro', nome: 'Outras despesas acessórias', b: ['R', 'IS', 'RBSN'] },
+      { g: '+', id: 'vII', nome: 'Imposto de Importação', b: ['R', 'IS'] },
+      { g: '+', id: 'vIS', nome: 'Imposto Seletivo', b: ['R'], nota: 'vai para o campo "Imp. Seletivo" do item' },
+      { g: '-', id: 'vDesc', nome: 'Desconto incondicional', b: ['R', 'IS', 'RBSN'] },
+      { g: '-', id: 'vPIS', nome: 'PIS', b: ['R', 'IS'], nota: 'extinto a partir de 2027 (art. 408 da LC 214/2025)' },
+      { g: '-', id: 'vCOFINS', nome: 'COFINS', b: ['R', 'IS'], nota: 'extinta a partir de 2027 (art. 408 da LC 214/2025)' },
+      { g: '-', id: 'vICMS', nome: 'ICMS', b: ['R', 'IS'] },
+      { g: '-', id: 'vICMSUFDest', nome: 'ICMS UF destino (DIFAL)', b: ['R', 'IS'] },
+      { g: '-', id: 'vFCP', nome: 'FCP', b: ['R', 'IS'] },
+      { g: '-', id: 'vFCPUFDest', nome: 'FCP UF destino', b: ['R', 'IS'] },
+      { g: '-', id: 'vICMSMono', nome: 'ICMS monofásico', b: ['R', 'IS'] }
+    ],
+    nfse: [
+      { g: '+', id: 'vServ', nome: 'Valor do serviço', b: ['RBSN'] },
+      { g: '-', id: 'vDescIncond', nome: 'Desconto incondicional', b: ['RBSN'] },
+      { g: '-', id: 'vCalcAjusteBCIBSCBS', nome: 'Ajuste da base do IBS e da CBS (profissional parceiro)', b: ['RBSN'] },
+      { g: '-', id: 'vCalcAjusteBCISSQN', nome: 'Ajuste da base do ISS (profissional parceiro)', b: ['RBSN'] }
+    ]
+  };
+  var fmtValor = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  function valorBr(c) { return fmtValor.format(c / 100); }
+  function familiaDoc() { return ehNfse() ? 'nfse' : 'nfe'; }
+  function somarBases(fam, v) {
+    var t = { R: 0, IS: 0, RBSN: 0 };
+    CAMPOS_BASE[fam].forEach(function (c) {
+      var x = v[c.id] || 0;
+      c.b.forEach(function (b) { t[b] += c.g === '-' ? -x : x; });
+    });
+    return t;
+  }
+  // "vProd 1.000,00 + vFrete 50,00 − vDesc 20,00 = 1.030,00": só os campos da RBSN que têm valor.
+  function composicaoRbsn(fam, v) {
+    var partes = [];
+    CAMPOS_BASE[fam].forEach(function (c) {
+      if (c.b.indexOf('RBSN') < 0 || !v[c.id]) return;
+      var sinal = c.g === '-' ? '− ' : (partes.length ? '+ ' : '');
+      partes.push(sinal + c.id + ' ' + valorBr(v[c.id]));
+    });
+    return (partes.join(' ') || '0,00') + ' = ' + valorBr(somarBases(fam, v).RBSN);
+  }
+  // Reflete no item o detalhamento confirmado: base (e IS) derivados e travados, com a conta à vista.
+  function aplicarDetalhe(el) {
+    var d = el._base;
+    if (d && d.fam !== familiaDoc()) d = el._base = null;  // o documento mudou: os campos são outros
+    var base = el.querySelector('.baseCalculo'), is = el.querySelector('.valorIS');
+    var info = el.querySelector('.baseComposicao');
+    base.readOnly = !!d;
+    is.readOnly = !!d;
+    el.querySelector('.detalhar').textContent = d ? 'Ver ou alterar o detalhamento' : 'Detalhar base de cálculo';
+    if (!d) { info.hidden = true; return; }
+    var t = somarBases(d.fam, d.v);
+    base.value = deCentavos(t.RBSN);
+    if (d.fam === 'nfe') is.value = d.v.vIS ? deCentavos(d.v.vIS) : '';
+    info.textContent = 'Base detalhada ativa (derivada do detalhamento, não editável): receita bruta ' +
+      composicaoRbsn(d.fam, d.v) + (d.fam === 'nfe'
+        ? ' · base regular ' + valorBr(t.R) + ' e base do IS ' + valorBr(t.IS) + ' (informativas)' : '');
+    info.hidden = false;
+  }
+  var itemDetalhe = null;
+  function abrirDetalhe(el) {
+    var fam = familiaDoc();
+    var v = el._base && el._base.fam === fam ? el._base.v : null;
+    if (!v) {  // sem detalhamento: parte do que já está digitado no item
+      v = {};
+      var base = centavos(paraDecimal(el.querySelector('.baseCalculo').value));
+      if (base > 0) v[fam === 'nfe' ? 'vProd' : 'vServ'] = base;
+      if (fam === 'nfe') v.vIS = centavos(paraDecimal(el.querySelector('.valorIS').value));
+    }
+    itemDetalhe = el;
+    $('dlgBaseTitulo').textContent = 'Base de cálculo detalhada — ' + el.querySelector('.item-titulo').textContent;
+    $('dlgBaseSub').textContent = 'Documento: ' + $('tpDoc').options[$('tpDoc').selectedIndex].text + '. ' +
+      'Informe os valores do item como saem na nota.';
+    var html = '', grupo = '';
+    CAMPOS_BASE[fam].forEach(function (c) {
+      if (c.g !== grupo) {
+        grupo = c.g;
+        html += '<tr class="grupo"><td colspan="5">' + (c.g === '+' ? 'Valores que integram a base'
+          : 'Valores que reduzem a base') + '</td></tr>';
+      }
+      html += '<tr><td>' + esc(c.nome) + '<code>' + c.id + '</code>' +
+        (c.nota ? '<div class="hint">' + esc(c.nota) + '</div>' : '') + '</td>' +
+        '<td><input class="vb" data-id="' + c.id + '" inputmode="decimal" placeholder="0,00" value="' +
+        (v[c.id] ? deCentavos(v[c.id]) : '') + '" aria-label="' + esc(c.nome) + '"></td>' +
+        ['R', 'IS', 'RBSN'].map(function (b) {
+          return '<td>' + (c.b.indexOf(b) >= 0 ? '<span class="marca">' + (b === 'R' ? 'Regular' : b) + '</span>' : '') + '</td>';
+        }).join('') + '</tr>';
+    });
+    $('dlgBaseLinhas').innerHTML = html;
+    atualizarTotaisDetalhe();
+    $('dlgBase').showModal();
+    var primeiro = $('dlgBaseLinhas').querySelector('.vb');
+    if (primeiro) primeiro.focus();
+  }
+  // Lê a janela: { v: {campo: centavos}, erros: [...] }.
+  function lerDetalhe() {
+    var v = {}, erros = [];
+    $('dlgBaseLinhas').querySelectorAll('.vb').forEach(function (inp) {
+      var s = paraDecimal(inp.value);
+      var ok = !s || /^\d{1,13}(\.\d{1,2})?$/.test(s);
+      inp.classList.toggle('invalido', !ok);
+      if (!ok) erros.push(inp.getAttribute('aria-label') + ': valor inválido (use até 2 casas, sem sinal).');
+      else if (s) v[inp.dataset.id] = centavos(s);
+    });
+    return { v: v, erros: erros };
+  }
+  function atualizarTotaisDetalhe() {
+    var fam = familiaDoc(), d = lerDetalhe(), t = somarBases(fam, d.v);
+    var tot = fam === 'nfe'
+      ? [['Base regular (informativa)', t.R], ['Base do IS (informativa)', t.IS], ['Receita bruta do Simples (RBSN)', t.RBSN, true]]
+      : [['Receita bruta do Simples (RBSN)', t.RBSN, true]];
+    $('dlgBaseTotais').innerHTML = tot.map(function (x) {
+      return '<div class="tot' + (x[2] ? ' main' : '') + '"><span>' + x[0] + '</span><b>' + moeda(x[1] / 100) + '</b></div>';
+    }).join('');
+    if (t.RBSN < 0) d.erros.push('Os valores que reduzem a base são maiores que os que a integram: a receita bruta ficaria negativa.');
+    $('dlgBaseErro').innerHTML = d.erros.map(esc).join('<br>');
+    $('dlgBaseErro').hidden = !d.erros.length;
+    $('dlgBaseConfirmar').disabled = !!d.erros.length;
+    return d;
+  }
+  $('dlgBaseLinhas').addEventListener('input', atualizarTotaisDetalhe);
+  $('dlgBaseLimpar').addEventListener('click', function () {
+    $('dlgBaseLinhas').querySelectorAll('.vb').forEach(function (inp) { inp.value = ''; });
+    atualizarTotaisDetalhe();
+  });
+  $('dlgBaseCancelar').addEventListener('click', function () { $('dlgBase').close(); });
+  $('dlgBaseConfirmar').addEventListener('click', function () {
+    var d = atualizarTotaisDetalhe(), el = itemDetalhe;
+    if (d.erros.length || !el) return;
+    if (Object.keys(d.v).length) {
+      el._base = { fam: familiaDoc(), v: d.v };
+    } else {  // tudo em branco: sai do detalhamento e libera os campos do item
+      el._base = null;
+      el.querySelector('.baseCalculo').value = '';
+      el.querySelector('.valorIS').value = '';
+    }
+    aplicarDetalhe(el);
+    $('dlgBase').close();
+  });
 
   function montarRequisicao() {
     var regime = regimeDoDocumento();
@@ -839,14 +1190,12 @@
       };
       var ncm = ncmDoItem(el);
       if (ncm) item.ncm = ncm;
-      var daEmpresa = el.querySelector('.origemAliq').value === 'empresa';
-      var pIBS = paraDecimal(el.querySelector(daEmpresa ? '.pIBSEmpresa' : '.pIBSSN').value);
-      var pCBS = paraDecimal(el.querySelector(daEmpresa ? '.pCBSEmpresa' : '.pCBSSN').value);
-      if (pIBS) item.pIBSSN = pIBS;
-      if (pCBS) item.pCBSSN = pCBS;
+      // Endpoint clássico: a alíquota do Anexo da atividade vai em cada item.
       var anexo = anexoDoItem(el);
-      origemAliquotas[i + 1] = daEmpresa ? 'Alíquotas informadas pela empresa'
-        : pIBS ? 'Alíquotas da 1ª faixa' + (anexo ? ' do Anexo ' + anexo : '') : '';
+      var al = aliquotasDoAnexo(anexo);
+      if (al && al.pIBS) item.pIBSSN = al.pIBS;
+      if (al && al.pCBS) item.pCBSSN = al.pCBS;
+      origemAliquotas[i + 1] = textoOrigem(anexo, al);
       req.itens.push(item);
     });
     return req;
@@ -901,23 +1250,17 @@
     // Linha de alíquotas: só o anexo do item. Na 1ª faixa o ISS não passa do teto, então o par
     // sem redistribuição é igual ao com (evita o aviso de par ausente).
     var anexo = anexoDoItem(el);
-    var daEmpresa = el.querySelector('.origemAliq').value === 'empresa';
-    var pIBS = paraDecimal(el.querySelector(daEmpresa ? '.pIBSEmpresa' : '.pIBSSN').value);
-    var pCBS = paraDecimal(el.querySelector(daEmpresa ? '.pCBSEmpresa' : '.pCBSSN').value);
+    var al = aliquotasDoAnexo(anexo);
     var aliq = {};
     var ativ = atividadeDoItem(el);
-    if (ativ && ativ.sujeitaFatorR && el.querySelector('.fatorR').value) {
-      aliq.fatorR = el.querySelector('.fatorR').value === '1';
-    }
+    if (ativ && ativ.sujeitaFatorR && $('fatorR').value) aliq.fatorR = $('fatorR').value === '1';
     // A linha de alíquotas acompanha o sublimite do enquadramento (senão a API avisa que divergem).
     if (regime.regApIBSCBSSN === '2') aliq.impedimentoSublimite = true;
-    if (anexo && (pIBS || pCBS)) {
-      var par = { pCBSSN: pCBS || null, pIBSSN: pIBS || null };
+    if (anexo && al && (al.pIBS || al.pCBS)) {
+      var par = { pCBSSN: al.pCBS || null, pIBSSN: al.pIBS || null };
       if (ANEXOS_COM_ISS.indexOf(anexo) >= 0) {
-        var semIBS = paraDecimal(el.querySelector('.pIBSSemRedist').value);
-        var semCBS = paraDecimal(el.querySelector('.pCBSSemRedist').value);
-        if (!daEmpresa) par.semRedistribuicaoISS = { pCBSSN: par.pCBSSN, pIBSSN: par.pIBSSN };
-        else if (semIBS && semCBS) par.semRedistribuicaoISS = { pCBSSN: semCBS, pIBSSN: semIBS };
+        if (al.origem === 'faixa1') par.semRedistribuicaoISS = { pCBSSN: par.pCBSSN, pIBSSN: par.pIBSSN };
+        else if (al.semIBS && al.semCBS) par.semRedistribuicaoISS = { pCBSSN: al.semCBS, pIBSSN: al.semIBS };
       }
       aliq['anexo' + anexo] = par;
     }
@@ -927,31 +1270,33 @@
       return req;
     }
     req.aliquotasEfetivas = aliq;
-    origemAliquotas[1] = daEmpresa ? 'Alíquotas informadas pela empresa'
-      : pIBS ? 'Alíquotas da 1ª faixa' + (anexo ? ' do Anexo ' + anexo : '') : '';
+    origemAliquotas[1] = textoOrigem(anexo, al);
     return req;
   }
   var origemAliquotas = {};
-  // Itens com "alíquotas da empresa" sem IBS ou CBS válidos.
+  var composicaoBase = {};
+  function textoOrigem(anexo, al) {
+    if (!al || !al.pIBS) return '';
+    return al.origem === 'empresa' ? 'Alíquotas informadas pela empresa (Anexo ' + anexo + ')'
+      : 'Alíquotas da 1ª faixa do Anexo ' + anexo;
+  }
+  // Anexos em uso com "alíquotas da empresa" sem IBS ou CBS válidos.
   function aliquotasEmpresaFaltando() {
-    var faltando = [];
     var regime = regimeDoDocumento();
-    if (regime && regime.somenteReceita) return faltando;  // alíquotas não entram no cálculo
-    itensEl.querySelectorAll('.item').forEach(function (el, i) {
-      if (el.querySelector('.origemAliq').value !== 'empresa') return;
-      function valida(s) {
-        var v = paraDecimal(el.querySelector(s).value);
-        return v !== '' && !isNaN(Number(v)) && Number(v) >= 0 && Number(v) < 100;
+    if (!daEmpresa() || (regime && regime.somenteReceita)) return [];  // nada a informar
+    var usados = {};
+    itensEl.querySelectorAll('.item').forEach(function (el) { var a = anexoDoItem(el); if (a) usados[a] = true; });
+    function valida(v) { return v !== '' && !isNaN(Number(v)) && Number(v) >= 0 && Number(v) < 100; }
+    return ANEXOS.filter(function (a) {
+      if (!usados[a]) return false;
+      var al = aliquotasDoAnexo(a);
+      var ok = valida(al.pIBS) && valida(al.pCBS);
+      // Par sem redistribuição (NFS-e, Anexos III a V): opcional, mas IBS e CBS juntos.
+      if (ok && ehNfse() && ANEXOS_COM_ISS.indexOf(a) >= 0 && (al.semIBS || al.semCBS)) {
+        ok = valida(al.semIBS) && valida(al.semCBS);
       }
-      var ok = valida('.pIBSEmpresa') && valida('.pCBSEmpresa');
-      // Par sem redistribuição (NFS-e): opcional, mas IBS e CBS juntos.
-      if (ok && !el.querySelector('.campoSemRedist').hidden) {
-        var algum = el.querySelector('.pIBSSemRedist').value.trim() || el.querySelector('.pCBSSemRedist').value.trim();
-        if (algum) ok = valida('.pIBSSemRedist') && valida('.pCBSSemRedist');
-      }
-      if (!ok) faltando.push(i + 1);
+      return !ok;
     });
-    return faltando;
   }
   function listaErros(erros) {
     return '<ul>' + (erros || []).map(function (e) {
@@ -1038,6 +1383,7 @@
         (c.tpRBSNDescricao ? '<div class="hint">' + esc(c.tpRBSNDescricao) + '</div>' : '') +
         (c.pIBSSN != null && origemAliquotas[o.nObj] ? '<div class="hint">' + esc(origemAliquotas[o.nObj]) + '</div>' : '') +
         (par ? '<div class="hint">' + esc(par) + '</div>' : '') +
+        (composicaoBase[o.nObj] ? '<div class="hint">' + esc(composicaoBase[o.nObj]) + '</div>' : '') +
         '</td>' +
         '<td>' + moeda(c.vRBSNitem) + '</td><td>' + moeda(c.vBC) + '</td>' +
         '<td>' + perc(c.pIBSSN) + '</td><td>' + moeda(c.vIBSSN) + '</td>' +
@@ -1081,13 +1427,19 @@
     }
     var semAliq = aliquotasEmpresaFaltando();
     if (semAliq.length) {
-      erro.innerHTML = '<b>Informe as alíquotas de IBS e CBS da empresa</b> (em %, ex.: 0,9258) no' +
-        (semAliq.length > 1 ? 's itens ' : ' item ') + esc(semAliq.join(', ')) + '.' +
+      erro.innerHTML = '<b>Informe as alíquotas de IBS e CBS da empresa</b> (em %, ex.: 0,9258) do' +
+        (semAliq.length > 1 ? 's Anexos ' : ' Anexo ') + esc(semAliq.join(', ')) +
+        ', no bloco "Alíquotas do Simples".' +
         (ehNfse() ? ' Se usar o par sem redistribuição do ISS, preencha o IBS e a CBS dele.' : '');
       erro.hidden = false;
+      $('blocoAnexos').open = true;
       return;
     }
     origemAliquotas = {};
+    composicaoBase = {};
+    itensEl.querySelectorAll('.item').forEach(function (el, i) {
+      if (el._base) composicaoBase[i + 1] = 'Receita bruta detalhada: ' + composicaoRbsn(el._base.fam, el._base.v);
+    });
     var nfse = ehNfse();
     var naoAssistido = nfse || regime.somenteReceita;
     var req = nfse ? montarRequisicaoNfse() : regime.somenteReceita ? montarRequisicaoSomenteReceita()
@@ -1137,7 +1489,21 @@
     Array.prototype.forEach.call(nos(inf, 'det'), function (det) {
       var prod = nos(det, 'prod')[0];
       var is = nos(det, 'IS')[0];
+      var icms = nos(det, 'ICMS')[0];
+      // Detalhe da base (janela "Detalhar base de cálculo"), em centavos; só os campos presentes na nota.
+      var detalhe = {}, fontes = {
+        vProd: [prod, 'vProd'], vFrete: [prod, 'vFrete'], vSeg: [prod, 'vSeg'], vOutro: [prod, 'vOutro'],
+        vDesc: [prod, 'vDesc'], vII: [nos(det, 'II')[0], 'vII'], vIS: [is, 'vIS'],
+        vPIS: [nos(det, 'PIS')[0], 'vPIS'], vCOFINS: [nos(det, 'COFINS')[0], 'vCOFINS'],
+        vICMS: [icms, 'vICMS'], vFCP: [icms, 'vFCP'], vICMSMono: [icms, 'vICMSMono'],
+        vICMSUFDest: [nos(det, 'ICMSUFDest')[0], 'vICMSUFDest'], vFCPUFDest: [nos(det, 'ICMSUFDest')[0], 'vFCPUFDest']
+      };
+      Object.keys(fontes).forEach(function (k) {
+        var c = centavos(txt(fontes[k][0], [fontes[k][1]]));
+        if (c) detalhe[k] = c;
+      });
       d.itens.push({
+        detalhe: detalhe,
         descricao: txt(prod, ['xProd']),
         cAtivSN: txt(det, ['cAtivSN', 'cAtvSN']),
         cClassTrib: txt(det, ['cClassTrib']),
@@ -1160,10 +1526,18 @@
       emitente: txt(nos(inf, 'prest')[0], ['xNome']) || txt(nos(doc, 'emit')[0], ['xNome']), itens: []
     };
     // Base da NFS-e (vReceitaBrutaSN): vServ - descIncond - ajustes da base do profissional parceiro.
-    var base = centavos(txt(nos(inf, 'vServPrest')[0], ['vServ'])) -
-               centavos(txt(nos(inf, 'vDescCondIncond')[0], ['vDescIncond'])) -
-               centavos(txt(inf, ['vCalcAjusteBCIBSCBS'])) - centavos(txt(inf, ['vCalcAjusteBCISSQN']));
+    var detalhe = {}, fontes = {
+      vServ: [nos(inf, 'vServPrest')[0], 'vServ'], vDescIncond: [nos(inf, 'vDescCondIncond')[0], 'vDescIncond'],
+      vCalcAjusteBCIBSCBS: [inf, 'vCalcAjusteBCIBSCBS'], vCalcAjusteBCISSQN: [inf, 'vCalcAjusteBCISSQN']
+    };
+    Object.keys(fontes).forEach(function (k) {
+      var c = centavos(txt(fontes[k][0], [fontes[k][1]]));
+      if (c) detalhe[k] = c;
+    });
+    var base = (detalhe.vServ || 0) - (detalhe.vDescIncond || 0) -
+               (detalhe.vCalcAjusteBCIBSCBS || 0) - (detalhe.vCalcAjusteBCISSQN || 0);
     d.itens.push({
+      detalhe: detalhe,
       descricao: txt(inf, ['xDescServ']),
       cAtivSN: txt(inf, ['cAtvSN', 'cAtivSN']),
       cClassTrib: txt(inf, ['cClassTrib']),
@@ -1199,7 +1573,7 @@
     }
     return false;
   }
-  function preencherItemImportado(el, it, n, pend) {
+  function preencherItemImportado(el, it, n, pend, coleta) {
     var rotulo = 'Item ' + n + (it.descricao ? ' (' + it.descricao + ')' : '');
     var cod = /^\d$/.test(it.cAtivSN) ? '0' + it.cAtivSN : it.cAtivSN;
     if (!cod) pend.push(rotulo + ': o XML não traz a atividade do Simples (cAtivSN). Escolha a atividade.');
@@ -1214,19 +1588,52 @@
     if (it.nbs) el.querySelector('.nbs').value = it.nbs;
     el.querySelector('.baseCalculo').value = deCentavos(it.base);
     if (it.vIS) el.querySelector('.valorIS').value = deCentavos(it.vIS);
+    // Os valores da nota entram no detalhamento: a base fica derivada deles, como no simulador.
+    if (it.detalhe && Object.keys(it.detalhe).length && it.base >= 0) {
+      el._base = { fam: familiaDoc(), v: it.detalhe };
+      aplicarDetalhe(el);
+    }
     escolherOpcao(el.querySelector('.tribISSQN'), it.tribISSQN);
     escolherOpcao(el.querySelector('.tpRetISSQN'), it.tpRetISSQN);
     escolherOpcao(el.querySelector('.tpBM'), it.tpBM);
     el.querySelector('.campoRetIss').hidden = el.querySelector('.tribISSQN').value !== '1';
-    if (it.pIBSSN && it.pCBSSN) {
-      // Alíquotas efetivas destacadas na nota: usar as da empresa no lugar da 1ª faixa.
-      el.querySelector('.origemAliq').value = 'empresa';
-      el.querySelector('.pIBSEmpresa').value = comVirgula(it.pIBSSN);
-      el.querySelector('.pCBSEmpresa').value = comVirgula(it.pCBSSN);
-    }
-    aplicarAliquotaPadrao(el);
+    // Alíquotas efetivas destacadas na nota: vão para a linha do Anexo (ver aplicarAliquotasXml).
+    coleta.push({ n: n, rotulo: rotulo, anexo: anexoDoItem(el), pIBS: it.pIBSSN, pCBS: it.pCBSSN });
     var ativ = atividadeDoItem(el);
-    if (ativ && ativ.sujeitaFatorR) pend.push(rotulo + ': a atividade depende do fator "r", que não consta no XML. Informe-o.');
+    if (ativ && ativ.sujeitaFatorR) {
+      pend.push(rotulo + ': a atividade depende do fator "r", que não consta no XML. Informe-o no bloco ' +
+        '"Alíquotas do Simples".');
+    }
+  }
+  // Alíquotas do XML → linhas dos Anexos. No mesmo Anexo, valem as do primeiro item; divergência vira aviso.
+  function aplicarAliquotasXml(coleta, pend) {
+    xmlSemAnexo = null;
+    var comAliq = coleta.filter(function (c) { return c.pIBS && c.pCBS; });
+    if (!comAliq.length) { definirFonte('faixa1', true); return; }
+    definirFonte('empresa', true);
+    var porAnexo = {};
+    comAliq.forEach(function (c) {
+      if (!c.anexo) { if (!xmlSemAnexo) xmlSemAnexo = c; return; }
+      var p = porAnexo[c.anexo];
+      if (!p) { porAnexo[c.anexo] = c; escreverAnexo(c.anexo, c.pCBS, c.pIBS); return; }
+      if (Number(p.pIBS) !== Number(c.pIBS) || Number(p.pCBS) !== Number(c.pCBS)) {
+        pend.push(c.rotulo + ': as alíquotas do XML (IBS ' + comVirgula(c.pIBS) + '%, CBS ' + comVirgula(c.pCBS) +
+          '%) diferem das do item ' + p.n + ' no Anexo ' + c.anexo + '. Ficaram as do item ' + p.n + ' (IBS ' +
+          comVirgula(p.pIBS) + '%, CBS ' + comVirgula(p.pCBS) + '%): confira.');
+      }
+    });
+    if (xmlSemAnexo) {
+      pend.push(xmlSemAnexo.rotulo + ': as alíquotas do XML vão para o Anexo indicado pelo fator "r" assim que ' +
+        'você o informar.');
+    }
+    coleta.forEach(function (c) {
+      if (c.anexo && !porAnexo[c.anexo]) {
+        pend.push(c.rotulo + ': o XML não traz as alíquotas; o Anexo ' + c.anexo + ' ficou com a 1ª faixa como ' +
+          'ponto de partida. Confira.');
+        porAnexo[c.anexo] = c;  // avisa uma vez por Anexo
+      }
+    });
+    atualizarAnexos();
   }
   // CRT + tpRegimeIBSCBS da nota → enquadramento da tela (mesmas combinações da V0071 e das regras C21a).
   function enquadramentoDoCrt(d, pend) {
@@ -1274,12 +1681,15 @@
     if (d.data && d.data < '2027-01-01') pend.push('A data do XML (' + dataBr(d.data) + ') é anterior a 01/01/2027: o cálculo só existe a partir dessa data.');
 
     itensEl.innerHTML = '';
+    $('fatorR').value = '';  // o fator "r" não vem no XML
     ajustarDocumento();
     return Promise.all([carregarAtividades(), carregarClassTribs()]).then(function () {
+      var coleta = [];
       d.itens.forEach(function (it, i) {
         adicionarItem();
-        preencherItemImportado(itensEl.lastElementChild, it, i + 1, pend);
+        preencherItemImportado(itensEl.lastElementChild, it, i + 1, pend, coleta);
       });
+      aplicarAliquotasXml(coleta, pend);
       var info = $('importInfo');
       var titulo = (d.tipo === 'nfe' ? (d.tpDoc === '65' ? 'NFC-e' : 'NF-e') : 'NFS-e') +
         (d.numero ? ' nº ' + d.numero : '') + (d.emitente ? ' de ' + d.emitente : '') + ' importada: ' +
@@ -1342,6 +1752,45 @@
   });
   $('addItem').addEventListener('click', adicionarItem);
   $('form').addEventListener('submit', calcular);
+  // Bloco de Anexos.
+  montarTabelaAnexos();
+  $('fonteAliq').addEventListener('change', function () {
+    definirFonte(this.value);
+    if (this.value === 'empresa') {
+      var usada = $('linhasAnexos').querySelector('tr.usado .aCBS') || $('linhasAnexos').querySelector('.aCBS');
+      usada.focus();
+    }
+  });
+  $('fatorR').addEventListener('change', function () {
+    // Alíquotas do XML que esperavam o fator "r" para saber o Anexo.
+    if (xmlSemAnexo && this.value) {
+      var el = itensEl.querySelectorAll('.item')[xmlSemAnexo.n - 1];
+      var anexo = el && anexoDoItem(el);
+      if (anexo) { escreverAnexo(anexo, xmlSemAnexo.pCBS, xmlSemAnexo.pIBS); xmlSemAnexo = null; }
+    }
+    atualizarAnexos();
+  });
+  $('linhasAnexos').addEventListener('input', function () {
+    itensEl.querySelectorAll('.item').forEach(aplicarAliquotaPadrao);
+  });
+  $('verReferencia').addEventListener('click', function () {
+    var box = $('tabelaReferencia');
+    var abrir = box.hidden;
+    if (abrir && !box.innerHTML) {
+      var anos = [2027, 2029, 2030, 2031, 2032, 2033];
+      box.innerHTML = '<table><thead><tr><th>Anexo</th><th>Tributo</th>' + anos.map(function (a) {
+        return '<th>' + (a === 2027 ? '2027 e 2028' : a) + '</th>';
+      }).join('') + '</tr></thead><tbody>' + ANEXOS.map(function (an) {
+        return [['CBS', 0], ['IBS', 1]].map(function (t) {
+          return '<tr><td>Anexo ' + an + '</td><td>' + t[0] + '</td>' + anos.map(function (a) {
+            return '<td>' + comVirgula(TABELA_1A_FAIXA[an][a][t[1]]) + '%</td>';
+          }).join('') + '</tr>';
+        }).join('');
+      }).join('') + '</tbody></table><div class="hint">1ª faixa de cada Anexo, Resolução CGSN nº 190/2026.</div>';
+    }
+    box.hidden = !abrir;
+    this.setAttribute('aria-expanded', String(abrir));
+  });
   adicionarItem();
   carregarAtividades();
   carregarClassTribs();
