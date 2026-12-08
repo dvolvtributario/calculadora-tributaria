@@ -5,6 +5,31 @@ Todas as mudanças notáveis neste projeto serão documentadas neste arquivo.
 O formato é baseado em [Mantenha um Changelog](https://keepachangelog.com/pt-BR/1.1.0/),
 e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
+## [Não publicado]
+
+### Modificado
+
+- Tela: o regime do emitente passa a ser informado pelo "Enquadramento" (Simples Nacional, opção
+  pendente, MEI ou regime regular) e pelas caixas "Ultrapassou o sublimite" e "Optou por apurar o
+  IBS e a CBS pelo regime regular", nos moldes do simulador oficial. A tela monta o CRT e o
+  `tpRegimeIBSCBS` (NF-e, NFC-e) ou o `opSimpNac` e o `regApIBSCBSSN` (NFS-e) e os mostra no painel
+  "Campos do documento". Saem os seletores de CRT, `opSimpNac` e `regApIBSCBSSN`.
+- Tela: NF-e e NFC-e de quem optou pelo regime regular (CRT 1 ou 2 + `tpRegimeIBSCBS` 1) usam o
+  endpoint não assistido, que devolve só a receita bruta. O endpoint clássico recusa esse caso
+  (VSN-019).
+- Tela: com MEI ou regime regular, o botão "Calcular" fica desativado e a tela explica que a
+  operação está fora do escopo do cálculo.
+
+### Corrigido
+
+- Tela: a opção "3 - Regime Normal, apuração IBS/CBS por fora" enviava CRT 3 + `tpRegimeIBSCBS` 2,
+  que é a opção pelo Simples pendente. Agora ela aparece com esse nome.
+- Importação de XML: o `tpRegimeIBSCBS` da NF-e/NFC-e passa a ser lido. Antes, nota de regime
+  normal (CRT 3 sem `tpRegimeIBSCBS`) era calculada como pendente, e nota de optante pelo regime
+  regular (CRT 1 + `tpRegimeIBSCBS` 1) era calculada com IBS e CBS do Simples.
+- NFS-e com excesso de sublimite: a linha de alíquotas passa a levar `impedimentoSublimite`, e a
+  API deixa de avisar que o regime diverge dela.
+
 ## [1.0.2] - 2026-11-18
 
 ### Modificado

@@ -64,6 +64,18 @@
   .combo-lista li.ativo { background: var(--accent); color: var(--accent-text); }
   .combo-lista li.vazio { color: var(--muted); cursor: default; }
   .campoNcm, .campoFatorR { margin-top: 10px; }
+  label.check { display: flex; align-items: flex-start; gap: 8px; margin: 0 0 6px; font-size: 14px;
+                font-weight: 400; color: var(--text); cursor: pointer; }
+  label.check input { width: auto; margin: 3px 0 0; accent-color: var(--verde-700); }
+  label.check.desativado { color: var(--muted); cursor: not-allowed; }
+  /* Painel "Campos do documento": o regime no vocabulário da nota e a apuração de cada tributo. */
+  .campos-doc { margin-top: 16px; padding: 12px 14px; border: 1px solid var(--line); background: var(--papel-2);
+                display: grid; gap: 6px 24px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+  .campos-doc h3 { margin: 0 0 2px; font-size: 11px; font-weight: 700; color: var(--muted);
+                   text-transform: uppercase; letter-spacing: .1em; }
+  .campos-doc p { margin: 0; font-size: 14px; }
+  .campos-doc code { font: 600 13px/1.4 Consolas, "Courier New", monospace; color: var(--verde-800); }
+  .campos-doc .fora { grid-column: 1 / -1; margin: 4px 0 0; }
   /* "i" com as alíquotas usadas: aparece ao passar o mouse ou ao focar pelo teclado. */
   .info-aliq { position: relative; display: inline-flex; align-items: center; justify-content: center;
                width: 16px; height: 16px; margin-left: 4px; border-radius: 50%; vertical-align: 1px;
@@ -109,6 +121,15 @@
   .msg { padding: 12px 14px; margin-top: 14px; border-left: 4px solid currentColor; }
   .msg.err { background: var(--err-bg); color: var(--err); }
   .msg.warn { background: var(--warn-bg); color: var(--warn); border-left-color: var(--warn-line); }
+  .msg.ok { background: var(--ok-bg); color: var(--ok); }
+  .card-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;
+               margin-bottom: 14px; }
+  .card-head h2 { margin: 0; }
+  .importar { display: flex; align-items: center; gap: 10px; }
+  .importar .hint { margin: 0; }
+  #importInfo { margin: 0 0 14px; }
+  #importInfo p { margin: 0; }
+  body.arrastando main { outline: 3px dashed var(--verde-400); outline-offset: -6px; }
   .msg ul { margin: 6px 0 0; padding-left: 18px; }
   .totais { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
   .tot { border: 1px solid var(--line); background: var(--papel-2); padding: 12px 14px; }
@@ -167,7 +188,14 @@
 <main>
   <form id="form" novalidate>
     <section class="card">
-      <h2>Dados da operação</h2>
+      <div class="card-head">
+        <h2>Dados da operação</h2>
+        <div class="importar">
+          <button type="button" id="importarXml">Importar XML da nota</button>
+          <input type="file" id="arquivoXml" accept=".xml,text/xml,application/xml" hidden>
+        </div>
+      </div>
+      <div id="importInfo" hidden></div>
       <div class="grid">
         <div>
           <div class="label-acao">
@@ -186,38 +214,30 @@
             <option value="91">91 - NFS-e</option>
           </select>
         </div>
-        <div class="soNfse" hidden>
-          <label for="opSimpNac">Situação no Simples Nacional</label>
-          <select id="opSimpNac">
-            <option value="3">3 - ME/EPP optante</option>
-            <option value="2">2 - MEI</option>
-            <option value="4">4 - Opção pelo Simples pendente</option>
-            <option value="1">1 - Não optante</option>
+        <div>
+          <label for="enquadramento">Enquadramento do emitente</label>
+          <select id="enquadramento">
+            <option value="">Selecione...</option>
+            <option value="sn">Simples Nacional (ME/EPP optante)</option>
+            <option value="pendente">Opção pelo Simples Nacional pendente</option>
+            <option value="mei">MEI — Microempreendedor Individual</option>
+            <option value="regular">Regime Regular (não optante)</option>
           </select>
+          <div class="hint" id="descEnquadramento"></div>
         </div>
-        <div class="soNfse soNfseOptante" hidden>
-          <label for="regApIBSCBSSN">Apuração do IBS e da CBS</label>
-          <select id="regApIBSCBSSN">
-            <option value="1">1 - IBS e CBS pelo Simples</option>
-            <option value="2">2 - CBS pelo Simples, IBS pelo regime regular</option>
-            <option value="3">3 - IBS e CBS pelo regime regular</option>
-          </select>
+        <div class="campoOptante" hidden>
+          <label>Situação do optante</label>
+          <label class="check"><input type="checkbox" id="sublimite"> Ultrapassou o sublimite de receita bruta</label>
+          <label class="check"><input type="checkbox" id="optouRegular"> Optou por apurar o IBS e a CBS pelo regime
+            regular</label>
+          <div class="hint" id="hintOptante"></div>
         </div>
-        <div class="soNfse soNfseOptante" hidden>
-          <label for="regApTribSN">Apuração dos tributos e do ISS</label>
+        <div class="soNfse campoRegApTrib" hidden>
+          <label for="regApTribSN">Apuração dos tributos federais e do ISS</label>
           <select id="regApTribSN">
             <option value="1">1 - Federais e ISS pelo Simples</option>
             <option value="2">2 - Federais pelo Simples, ISS fora dele</option>
             <option value="3">3 - Federais e ISS fora do Simples</option>
-          </select>
-        </div>
-        <div class="soNfe">
-          <label for="crt">Regime tributário do emitente (CRT)</label>
-          <select id="crt">
-            <option value="">Selecione...</option>
-            <option value="1">1 - Simples Nacional</option>
-            <option value="2">2 - Simples Nacional (excesso de sublimite)</option>
-            <option value="3">3 - Regime Normal, apuração IBS/CBS por fora</option>
           </select>
         </div>
         <div>
@@ -232,6 +252,7 @@
           </select>
         </div>
       </div>
+      <div id="camposDoc" class="campos-doc" hidden></div>
     </section>
 
     <section class="card">
@@ -492,13 +513,110 @@
   // Só os subitens 7.02 e 7.05 (atividades 12 e 13) admitem benefício municipal do ISS (regra E0536).
   var ATIVIDADES_BENEFICIO_MUNICIPAL = ['12', '13'];
   function ehNfse() { return $('tpDoc').value === '91'; }
-  // Mostra os campos do documento escolhido: NFS-e (opSimpNac, ISS, NBS, 1 item) ou NF-e/NFC-e (CRT, IS).
+
+  // ---------- enquadramento do emitente ----------
+  // A tela pergunta o enquadramento em linguagem simples e monta os campos do documento:
+  // CRT + tpRegimeIBSCBS (NF-e, NFC-e) ou opSimpNac + regApIBSCBSSN (NFS-e), conforme a
+  // tabela ENQUADRAMENTO_REGIME_SIMPLES_NACIONAL (V0071) e as regras C21a-10/20/30 da NT 2026.005.
+  var DESC_ENQUADRAMENTO = {
+    sn: 'Microempresa ou empresa de pequeno porte optante.',
+    pendente: 'Pediu a opção pelo Simples, ainda sem deferimento: IBS e CBS ficam pendentes/suspensos.',
+    mei: 'Microempreendedor individual.',
+    regular: 'Contribuinte não optante pelo Simples Nacional.'
+  };
+  var APURACAO = { sn: 'Simples Nacional', regular: 'Regime regular', pendente: 'Pendente/suspenso' };
+  function regimeDoDocumento() {
+    var enq = $('enquadramento').value;
+    if (!enq) return null;
+    var nfse = ehNfse();
+    // Opção pendente nos documentos com CRT não leva sublimite nem a opção pelo regime regular.
+    var optante = enq === 'sn' || (enq === 'pendente' && nfse);
+    var sub = optante && $('sublimite').checked;
+    var optou = optante && $('optouRegular').checked;
+    var r = { enq: enq, calcula: true, somenteReceita: optou, motivo: '' };
+    if (enq === 'mei' || enq === 'regular') {
+      r.calcula = false;
+      r.motivo = enq === 'mei'
+        ? 'O MEI não apura o IBS e a CBS pelo Simples Nacional nesta calculadora: está fora do escopo do cálculo.'
+        : 'O contribuinte do regime regular não é do Simples Nacional: o cálculo dele fica fora desta calculadora.';
+      if (nfse) r.opSimpNac = enq === 'mei' ? '2' : '1';
+      else r.CRT = enq === 'mei' ? '4' : '3';
+      return r;
+    }
+    if (nfse) {
+      r.opSimpNac = enq === 'sn' ? '3' : '4';
+      r.regApIBSCBSSN = optou ? '3' : sub ? '2' : '1';
+    } else if (enq === 'sn') {
+      r.CRT = sub ? '2' : '1';
+      if (optou) r.tpRegimeIBSCBS = '1';
+    } else {
+      // Opção pendente nos documentos com CRT: só CRT 3 + tpRegimeIBSCBS 2 (sem sublimite nem opção).
+      r.CRT = '3';
+      r.tpRegimeIBSCBS = '2';
+    }
+    var noSimples = enq === 'pendente' ? APURACAO.pendente : APURACAO.sn;
+    r.ibs = optou || sub ? APURACAO.regular : noSimples;
+    r.cbs = optou ? APURACAO.regular : noSimples;
+    return r;
+  }
+  // Mostra as caixas do optante, o painel "Campos do documento" e trava o Calcular fora do escopo.
+  function atualizarRegime() {
+    var enq = $('enquadramento').value;
+    var nfse = ehNfse();
+    var optante = enq === 'sn' || enq === 'pendente';
+    $('descEnquadramento').textContent = DESC_ENQUADRAMENTO[enq] || '';
+    document.querySelector('.campoOptante').hidden = !optante;
+    document.querySelector('.campoRegApTrib').hidden = !nfse || !optante;
+    // Nos documentos com CRT a opção pendente não tem como levar sublimite nem a opção pelo regime regular.
+    var travar = enq === 'pendente' && !nfse;
+    ['sublimite', 'optouRegular'].forEach(function (id) {
+      if (travar) $(id).checked = false;
+      $(id).disabled = travar;
+      $(id).closest('label').classList.toggle('desativado', travar);
+    });
+    $('hintOptante').textContent = travar
+      ? 'Na NF-e e na NFC-e a opção pendente é só CRT 3 + tpRegimeIBSCBS 2: não há como informar sublimite ' +
+        'nem a opção pelo regime regular.'
+      : $('optouRegular').checked
+        ? 'Opção da LC 214/2025: a empresa continua no Simples para os demais tributos; o cálculo informa só a ' +
+          'receita bruta do item, sem IBS e CBS.'
+        : $('sublimite').checked && nfse && $('regApTribSN').value === '1'
+          ? 'Quem ultrapassa o sublimite recolhe o ISS fora do Simples: confira a apuração dos tributos federais e do ISS.'
+          : '';
+
+    var r = regimeDoDocumento();
+    var painel = $('camposDoc');
+    painel.hidden = !r;
+    if (r) {
+      var campos = nfse
+        ? 'opSimpNac <code>' + r.opSimpNac + '</code>' +
+          (r.regApIBSCBSSN ? ' · regApIBSCBSSN <code>' + r.regApIBSCBSSN + '</code>' +
+            ' · regApTribSN <code>' + esc($('regApTribSN').value) + '</code>' : '')
+        : 'CRT <code>' + r.CRT + '</code> · tpRegimeIBSCBS ' +
+          (r.tpRegimeIBSCBS ? '<code>' + r.tpRegimeIBSCBS + '</code>' : 'não informado');
+      painel.innerHTML = '<div><h3>Campos do documento</h3><p>' + (ehDocumento() ? campos : 'Escolha o documento fiscal.') +
+        '</p></div>' +
+        (r.calcula
+          ? '<div><h3>Apuração na operação</h3><p>IBS · ' + esc(r.ibs) + '<br>CBS · ' + esc(r.cbs) + '</p></div>' +
+            (r.somenteReceita ? '<p class="fora msg warn">O cálculo devolve só a receita bruta do Simples por item, ' +
+              'sem IBS e CBS (apurados pelo regime regular).</p>' : '')
+          : '<p class="fora msg warn"><b>Sem cálculo.</b> ' + esc(r.motivo) + '</p>');
+    }
+    $('calcular').disabled = !!r && !r.calcula;
+    $('calcular').title = r && !r.calcula ? r.motivo : '';
+    // Só a receita bruta: as alíquotas de IBS e CBS não entram no cálculo.
+    itensEl.querySelectorAll('.item').forEach(function (el) {
+      el.querySelector('.campoAliq').hidden = !!(r && r.somenteReceita);
+    });
+  }
+  function ehDocumento() { return !!$('tpDoc').value; }
+
+  // Mostra os campos do documento escolhido: NFS-e (ISS, NBS, 1 item) ou NF-e/NFC-e (IS).
   function ajustarDocumento() {
     var nfse = ehNfse();
     document.querySelectorAll('.soNfse').forEach(function (c) { c.hidden = !nfse; });
     document.querySelectorAll('.soNfe').forEach(function (c) { c.hidden = nfse; });
-    var optante = ['3', '4'].indexOf($('opSimpNac').value) >= 0;
-    document.querySelectorAll('.soNfseOptante').forEach(function (c) { c.hidden = !nfse || !optante; });
+    atualizarRegime();
     if (nfse) {
       // A NFS-e tem exatamente 1 item (VSN-034).
       var itens = itensEl.querySelectorAll('.item');
@@ -700,15 +818,16 @@
   }
 
   function montarRequisicao() {
+    var regime = regimeDoDocumento();
     var req = {
       id: 'tela-' + Date.now(),
       versao: '2.0.0',
       data: $('data').value,
       tpDoc: $('tpDoc').value,
-      CRT: $('crt').value,
+      CRT: regime.CRT,
       itens: []
     };
-    if (req.CRT === '3') req.tpRegimeIBSCBS = '2';
+    if (regime.tpRegimeIBSCBS) req.tpRegimeIBSCBS = regime.tpRegimeIBSCBS;
     if ($('tpEnteGov').value && $('tpEnteGov').value !== '0') req.tpEnteGov = $('tpEnteGov').value;
     itensEl.querySelectorAll('.item').forEach(function (el, i) {
       var item = {
@@ -732,19 +851,33 @@
     });
     return req;
   }
+  // NF-e/NFC-e de quem optou pelo regime regular do IBS e da CBS (CRT 1 ou 2 + tpRegimeIBSCBS 1): o endpoint
+  // clássico recusa (VSN-019); o não assistido devolve só a receita bruta, sem alíquotas nem tributos.
+  function montarRequisicaoSomenteReceita() {
+    var req = montarRequisicao();
+    req.versao = '3.0.0';
+    req.itens.forEach(function (item) {
+      delete item.pIBSSN;
+      delete item.pCBSSN;
+      if (!item.cAtivSN) delete item.cAtivSN;
+      origemAliquotas[item.numero] = '';
+    });
+    return req;
+  }
   // NFS-e (cálculo não assistido): regime no vocabulário da DPS, ISS no item e alíquotas por anexo.
   function montarRequisicaoNfse() {
     var el = itensEl.querySelector('.item');
+    var regime = regimeDoDocumento();
     var req = {
       id: 'tela-' + Date.now(),
       versao: '3.0.0',
       data: $('data').value,
       tpDoc: '91',
-      opSimpNac: $('opSimpNac').value,
+      opSimpNac: regime.opSimpNac,
       itens: []
     };
-    if (['3', '4'].indexOf(req.opSimpNac) >= 0) {
-      req.regApIBSCBSSN = $('regApIBSCBSSN').value;
+    if (regime.regApIBSCBSSN) {
+      req.regApIBSCBSSN = regime.regApIBSCBSSN;
       req.regApTribSN = $('regApTribSN').value;
     }
     if ($('tpEnteGov').value && $('tpEnteGov').value !== '0') req.tpEnteGov = $('tpEnteGov').value;
@@ -776,6 +909,8 @@
     if (ativ && ativ.sujeitaFatorR && el.querySelector('.fatorR').value) {
       aliq.fatorR = el.querySelector('.fatorR').value === '1';
     }
+    // A linha de alíquotas acompanha o sublimite do enquadramento (senão a API avisa que divergem).
+    if (regime.regApIBSCBSSN === '2') aliq.impedimentoSublimite = true;
     if (anexo && (pIBS || pCBS)) {
       var par = { pCBSSN: pCBS || null, pIBSSN: pIBS || null };
       if (ANEXOS_COM_ISS.indexOf(anexo) >= 0) {
@@ -786,6 +921,11 @@
       }
       aliq['anexo' + anexo] = par;
     }
+    // Só a receita bruta (regApIBSCBSSN 3): a linha de alíquotas não é exigida (VSN-039) nem usada.
+    if (regime.somenteReceita) {
+      origemAliquotas[1] = '';
+      return req;
+    }
     req.aliquotasEfetivas = aliq;
     origemAliquotas[1] = daEmpresa ? 'Alíquotas informadas pela empresa'
       : pIBS ? 'Alíquotas da 1ª faixa' + (anexo ? ' do Anexo ' + anexo : '') : '';
@@ -795,6 +935,8 @@
   // Itens com "alíquotas da empresa" sem IBS ou CBS válidos.
   function aliquotasEmpresaFaltando() {
     var faltando = [];
+    var regime = regimeDoDocumento();
+    if (regime && regime.somenteReceita) return faltando;  // alíquotas não entram no cálculo
     itensEl.querySelectorAll('.item').forEach(function (el, i) {
       if (el.querySelector('.origemAliq').value !== 'empresa') return;
       function valida(s) {
@@ -922,12 +1064,18 @@
     var erro = $('erroGeral');
     erro.hidden = true;
     $('resultado').hidden = true;  // não deixar à mostra o resultado de dados anteriores
-    var obrigatorios = [['data', 'Data do fato gerador'], ['tpDoc', 'Documento fiscal']];
-    if (!ehNfse()) obrigatorios.push(['crt', 'Regime tributário (CRT)']);
+    var obrigatorios = [['data', 'Data do fato gerador'], ['tpDoc', 'Documento fiscal'],
+                        ['enquadramento', 'Enquadramento do emitente']];
     var faltando = obrigatorios
       .filter(function (c) { return !$(c[0]).value; }).map(function (c) { return c[1]; });
     if (faltando.length) {
       erro.innerHTML = '<b>Preencha os campos obrigatórios:</b> ' + esc(faltando.join(', ')) + '.';
+      erro.hidden = false;
+      return;
+    }
+    var regime = regimeDoDocumento();
+    if (!regime.calcula) {
+      erro.innerHTML = '<b>Sem cálculo para este enquadramento.</b> ' + esc(regime.motivo);
       erro.hidden = false;
       return;
     }
@@ -941,11 +1089,13 @@
     }
     origemAliquotas = {};
     var nfse = ehNfse();
-    var req = nfse ? montarRequisicaoNfse() : montarRequisicao();
+    var naoAssistido = nfse || regime.somenteReceita;
+    var req = nfse ? montarRequisicaoNfse() : regime.somenteReceita ? montarRequisicaoSomenteReceita()
+      : montarRequisicao();
 
     var btn = $('calcular');
     btn.disabled = true; btn.textContent = 'Calculando...';
-    fetch(API + 'observabilidade/simples-nacional' + (nfse ? '/nao-assistido' : ''), {
+    fetch(API + 'observabilidade/simples-nacional' + (naoAssistido ? '/nao-assistido' : ''), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
       body: JSON.stringify(req)
@@ -964,6 +1114,217 @@
     });
   }
 
+  function nos(raiz, nome) { return raiz ? raiz.getElementsByTagNameNS('*', nome) : []; }
+  function txt(raiz, nomes) {
+    for (var i = 0; i < nomes.length; i++) {
+      var n = nos(raiz, nomes[i])[0];
+      if (n && n.textContent.trim()) return n.textContent.trim();
+    }
+    return '';
+  }
+  // Valores do XML vêm com ponto decimal; a conta é feita em centavos para não acumular erro.
+  function centavos(v) { var n = Number(v); return v && isFinite(n) ? Math.round(n * 100) : 0; }
+  function deCentavos(c) { return comVirgula((c / 100).toFixed(2)); }
+
+  function lerNfe(inf) {
+    var ide = nos(inf, 'ide')[0], emit = nos(inf, 'emit')[0];
+    var d = {
+      tipo: 'nfe', tpDoc: txt(ide, ['mod']), data: txt(ide, ['dhEmi', 'dEmi']).slice(0, 10),
+      // tpRegimeIBSCBS é procurado em toda a infNFe: o que importa é se a nota o traz.
+      crt: txt(emit, ['CRT']), tpRegimeIBSCBS: txt(inf, ['tpRegimeIBSCBS']), tpEnteGov: txt(ide, ['tpEnteGov']),
+      numero: txt(ide, ['nNF']), emitente: txt(emit, ['xNome']), itens: []
+    };
+    Array.prototype.forEach.call(nos(inf, 'det'), function (det) {
+      var prod = nos(det, 'prod')[0];
+      var is = nos(det, 'IS')[0];
+      d.itens.push({
+        descricao: txt(prod, ['xProd']),
+        cAtivSN: txt(det, ['cAtivSN', 'cAtvSN']),
+        cClassTrib: txt(det, ['cClassTrib']),
+        ncm: txt(prod, ['NCM']),
+        // Base dos documentos com CRT: vProd + vFrete + vSeg + vOutro - vDesc, sem o IS.
+        base: centavos(txt(prod, ['vProd'])) + centavos(txt(prod, ['vFrete'])) + centavos(txt(prod, ['vSeg'])) +
+              centavos(txt(prod, ['vOutro'])) - centavos(txt(prod, ['vDesc'])),
+        vIS: is ? centavos(txt(is, ['vIS'])) : 0,
+        pIBSSN: txt(det, ['pIBSSN']), pCBSSN: txt(det, ['pCBSSN'])
+      });
+    });
+    return d;
+  }
+  function lerNfse(inf, doc) {
+    var d = {
+      tipo: 'nfse', tpDoc: '91', data: txt(inf, ['dCompet']) || txt(inf, ['dhEmi']).slice(0, 10),
+      opSimpNac: txt(inf, ['opSimpNac']), regApTribSN: txt(inf, ['regApTribSN']),
+      regApIBSCBSSN: txt(inf, ['regApIBSCBSSN']), tpEnteGov: txt(inf, ['tpEnteGov']),
+      numero: txt(doc, ['nNFSe']) || txt(inf, ['nDPS']),
+      emitente: txt(nos(inf, 'prest')[0], ['xNome']) || txt(nos(doc, 'emit')[0], ['xNome']), itens: []
+    };
+    // Base da NFS-e (vReceitaBrutaSN): vServ - descIncond - ajustes da base do profissional parceiro.
+    var base = centavos(txt(nos(inf, 'vServPrest')[0], ['vServ'])) -
+               centavos(txt(nos(inf, 'vDescCondIncond')[0], ['vDescIncond'])) -
+               centavos(txt(inf, ['vCalcAjusteBCIBSCBS'])) - centavos(txt(inf, ['vCalcAjusteBCISSQN']));
+    d.itens.push({
+      descricao: txt(inf, ['xDescServ']),
+      cAtivSN: txt(inf, ['cAtvSN', 'cAtivSN']),
+      cClassTrib: txt(inf, ['cClassTrib']),
+      nbs: txt(inf, ['cNBS']),
+      base: base,
+      tribISSQN: txt(inf, ['tribISSQN']), tpRetISSQN: txt(inf, ['tpRetISSQN']), tpBM: txt(inf, ['tpBM']),
+      // As alíquotas do Simples podem estar na DPS ou na NFS-e gerada (fora da infDPS).
+      pIBSSN: txt(doc, ['pIBSSN']), pCBSSN: txt(doc, ['pCBSSN'])
+    });
+    return d;
+  }
+  function lerXml(texto) {
+    var doc = new DOMParser().parseFromString(texto, 'application/xml');
+    if (doc.getElementsByTagName('parsererror').length) throw new Error('O arquivo não é um XML válido.');
+    var inf = nos(doc, 'infNFe')[0];
+    if (inf) {
+      var d = lerNfe(inf);
+      if (['55', '65'].indexOf(d.tpDoc) < 0) throw new Error('Modelo ' + (d.tpDoc || '?') + ' não é tratado pela tela (só NF-e 55 e NFC-e 65).');
+      if (!d.itens.length) throw new Error('A nota não tem itens (det).');
+      return d;
+    }
+    inf = nos(doc, 'infDPS')[0];
+    if (inf) return lerNfse(inf, doc);
+    throw new Error('Não encontrei uma NF-e, NFC-e ou NFS-e neste XML. Eventos (cancelamento, carta de correção) ' +
+                    'e outros documentos não são importados.');
+  }
+
+  // Escolhe a opção do select se ela existir; devolve false quando o valor do XML não está na lista.
+  function escolherOpcao(sel, valor) {
+    if (!valor) return false;
+    for (var i = 0; i < sel.options.length; i++) {
+      if (sel.options[i].value === valor) { sel.value = valor; return true; }
+    }
+    return false;
+  }
+  function preencherItemImportado(el, it, n, pend) {
+    var rotulo = 'Item ' + n + (it.descricao ? ' (' + it.descricao + ')' : '');
+    var cod = /^\d$/.test(it.cAtivSN) ? '0' + it.cAtivSN : it.cAtivSN;
+    if (!cod) pend.push(rotulo + ': o XML não traz a atividade do Simples (cAtivSN). Escolha a atividade.');
+    else if (!escolherOpcao(el.querySelector('.cAtivSN'), cod)) {
+      pend.push(rotulo + ': a atividade ' + cod + ' do XML não vale para esta data/documento. Escolha a atividade.');
+    }
+    var ct = el.querySelector('.cClassTrib');
+    ct.value = it.cClassTrib;
+    descreverClassTrib(ct);
+    if (!it.cClassTrib) pend.push(rotulo + ': o XML não traz a classificação tributária (cClassTrib).');
+    if (it.ncm) el.querySelector('.ncm').value = it.ncm;
+    if (it.nbs) el.querySelector('.nbs').value = it.nbs;
+    el.querySelector('.baseCalculo').value = deCentavos(it.base);
+    if (it.vIS) el.querySelector('.valorIS').value = deCentavos(it.vIS);
+    escolherOpcao(el.querySelector('.tribISSQN'), it.tribISSQN);
+    escolherOpcao(el.querySelector('.tpRetISSQN'), it.tpRetISSQN);
+    escolherOpcao(el.querySelector('.tpBM'), it.tpBM);
+    el.querySelector('.campoRetIss').hidden = el.querySelector('.tribISSQN').value !== '1';
+    if (it.pIBSSN && it.pCBSSN) {
+      // Alíquotas efetivas destacadas na nota: usar as da empresa no lugar da 1ª faixa.
+      el.querySelector('.origemAliq').value = 'empresa';
+      el.querySelector('.pIBSEmpresa').value = comVirgula(it.pIBSSN);
+      el.querySelector('.pCBSEmpresa').value = comVirgula(it.pCBSSN);
+    }
+    aplicarAliquotaPadrao(el);
+    var ativ = atividadeDoItem(el);
+    if (ativ && ativ.sujeitaFatorR) pend.push(rotulo + ': a atividade depende do fator "r", que não consta no XML. Informe-o.');
+  }
+  // CRT + tpRegimeIBSCBS da nota → enquadramento da tela (mesmas combinações da V0071 e das regras C21a).
+  function enquadramentoDoCrt(d, pend) {
+    var crt = d.crt, tp = d.tpRegimeIBSCBS;
+    var desc = 'CRT ' + (crt || '?') + (tp ? ' + tpRegimeIBSCBS ' + tp : '');
+    if ((crt === '1' || crt === '2') && (!tp || tp === '1')) return { enq: 'sn', sub: crt === '2', optou: tp === '1' };
+    if (crt === '3' && tp === '2') return { enq: 'pendente' };
+    if (crt === '3' && !tp) return { enq: 'regular' };
+    if (crt === '4' && !tp) return { enq: 'mei' };
+    pend.push(!crt ? 'O regime tributário (CRT) não consta no XML: escolha o enquadramento.'
+      : 'A combinação ' + desc + ' do XML é incoerente (regras C21a-10/20/30 da NT 2026.005): escolha o enquadramento.');
+    return { enq: '' };
+  }
+  // opSimpNac + regApIBSCBSSN da DPS → enquadramento da tela.
+  function enquadramentoDaNfse(d, pend) {
+    escolherOpcao($('regApTribSN'), d.regApTribSN || '1');
+    var mapa = { '1': 'regular', '2': 'mei', '3': 'sn', '4': 'pendente' };
+    var enq = mapa[d.opSimpNac];
+    if (!enq) {
+      pend.push('Situação no Simples Nacional (opSimpNac) não consta no XML: escolha o enquadramento.');
+      return { enq: '' };
+    }
+    if (enq === 'sn' || enq === 'pendente') {
+      if (!d.regApIBSCBSSN) pend.push('Apuração do IBS e da CBS (regApIBSCBSSN) não consta no XML: ficou "pelo Simples". Confira.');
+      if (!d.regApTribSN) pend.push('Apuração dos tributos federais e do ISS (regApTribSN) não consta no XML: ficou "pelo Simples". Confira.');
+    }
+    return { enq: enq, sub: d.regApIBSCBSSN === '2', optou: d.regApIBSCBSSN === '3' };
+  }
+  function aplicarImportacao(d) {
+    $('resultado').hidden = true;
+    $('erroGeral').hidden = true;
+    var pend = [];
+    $('data').value = d.data;
+    $('tpDoc').value = d.tpDoc;
+    var enq = d.tipo === 'nfe' ? enquadramentoDoCrt(d, pend) : enquadramentoDaNfse(d, pend);
+    $('enquadramento').value = enq.enq;
+    $('sublimite').checked = !!enq.sub;
+    $('optouRegular').checked = !!enq.optou;
+    if (enq.enq === 'mei' || enq.enq === 'regular') {
+      pend.push('O emitente é ' + (enq.enq === 'mei' ? 'MEI' : 'do regime regular') +
+        ': a operação está fora do cálculo do IBS e da CBS pelo Simples Nacional.');
+    }
+    // Sem o grupo de compra governamental no XML, a operação não é compra governamental.
+    if (!escolherOpcao($('tpEnteGov'), d.tpEnteGov)) $('tpEnteGov').value = '0';
+    if (d.data && d.data < '2027-01-01') pend.push('A data do XML (' + dataBr(d.data) + ') é anterior a 01/01/2027: o cálculo só existe a partir dessa data.');
+
+    itensEl.innerHTML = '';
+    ajustarDocumento();
+    return Promise.all([carregarAtividades(), carregarClassTribs()]).then(function () {
+      d.itens.forEach(function (it, i) {
+        adicionarItem();
+        preencherItemImportado(itensEl.lastElementChild, it, i + 1, pend);
+      });
+      var info = $('importInfo');
+      var titulo = (d.tipo === 'nfe' ? (d.tpDoc === '65' ? 'NFC-e' : 'NF-e') : 'NFS-e') +
+        (d.numero ? ' nº ' + d.numero : '') + (d.emitente ? ' de ' + d.emitente : '') + ' importada: ' +
+        d.itens.length + (d.itens.length === 1 ? ' item.' : ' itens.');
+      info.className = 'msg ' + (pend.length ? 'warn' : 'ok');
+      info.innerHTML = '<p><b>' + esc(titulo) + '</b>' + (pend.length ? ' Revise antes de calcular:' : ' Confira os dados e calcule.') +
+        '</p>' + (pend.length ? '<ul>' + pend.map(function (p) { return '<li>' + esc(p) + '</li>'; }).join('') + '</ul>' : '');
+      info.hidden = false;
+    });
+  }
+  function importarArquivo(arquivo) {
+    if (!arquivo) return;
+    var info = $('importInfo');
+    arquivo.text().then(function (texto) {
+      return aplicarImportacao(lerXml(texto));
+    }).catch(function (e) {
+      info.className = 'msg err';
+      info.innerHTML = '<p><b>Não foi possível importar ' + esc(arquivo.name) + '.</b> ' + esc(e.message) + '</p>';
+      info.hidden = false;
+    });
+  }
+  $('importarXml').addEventListener('click', function () { $('arquivoXml').click(); });
+  $('arquivoXml').addEventListener('change', function () {
+    importarArquivo(this.files[0]);
+    this.value = '';  // permite importar o mesmo arquivo de novo
+  });
+  // Arrastar e soltar o XML em qualquer ponto da página.
+  var arrastos = 0;
+  function temArquivo(ev) { return ev.dataTransfer && Array.prototype.indexOf.call(ev.dataTransfer.types, 'Files') >= 0; }
+  document.addEventListener('dragenter', function (ev) {
+    if (!temArquivo(ev)) return;
+    arrastos++; document.body.classList.add('arrastando');
+  });
+  document.addEventListener('dragleave', function (ev) {
+    if (!temArquivo(ev)) return;
+    if (--arrastos <= 0) { arrastos = 0; document.body.classList.remove('arrastando'); }
+  });
+  document.addEventListener('dragover', function (ev) { if (temArquivo(ev)) ev.preventDefault(); });
+  document.addEventListener('drop', function (ev) {
+    if (!temArquivo(ev)) return;
+    ev.preventDefault();
+    arrastos = 0; document.body.classList.remove('arrastando');
+    importarArquivo(ev.dataTransfer.files[0]);
+  });
+
   // ---------- início ----------
   $('hoje').addEventListener('click', function () {
     var d = new Date();
@@ -976,7 +1337,9 @@
     carregarAtividades();
     carregarClassTribs();
   });
-  $('opSimpNac').addEventListener('change', ajustarDocumento);
+  ['enquadramento', 'sublimite', 'optouRegular', 'regApTribSN'].forEach(function (id) {
+    $(id).addEventListener('change', atualizarRegime);
+  });
   $('addItem').addEventListener('click', adicionarItem);
   $('form').addEventListener('submit', calcular);
   adicionarItem();
