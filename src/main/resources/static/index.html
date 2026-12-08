@@ -6,183 +6,222 @@
 <title>Calculadora IBS/CBS - Simples Nacional</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=Montserrat:wght@600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300..800&family=Gelasio:wght@400&display=swap" rel="stylesheet">
 <style>
+  /* Estrutura do Oracle DESIGN.md (getdesign.md) com a paleta da Greentax:
+     escada de superfícies neutras em vez de sombras, uma cor de ação (o verde Greentax no lugar do
+     grafite), raios de 4px (botões), 6px (campos) e 8px (cartões), hierarquia pelo peso da fonte,
+     espaçamento entre letras zero e título em serifa. */
   :root {
+    /* Paleta Greentax */
     --verde-900: #0b3f21; --verde-800: #114e2a; --verde-700: #166936; --verde-400: #509f41;
     --verde-100: #e4efe3; --verde-050: #f2f7f1;
-    --tinta-900: #14181a; --tinta-800: #262c2f; --tinta-600: #4a5257; --tinta-500: #667075;
-    --filete: #dcdfdd; --filete-forte: #b9bfbb; --papel-2: #f6f7f5;
-    --bg: var(--papel-2); --card: #ffffff; --text: var(--tinta-800); --muted: var(--tinta-500); --line: var(--filete);
-    --accent: var(--verde-700); --accent-text: #ffffff; --ok: var(--verde-700); --ok-bg: var(--verde-100);
+    --tinta-900: #14181a; --tinta-800: #262c2f; --tinta-600: #4a5257; --tinta-500: #667075; --tinta-300: #a3aaa6;
+    /* Escada de superfícies (da mais clara para a mais escura) */
+    --canvas: #ffffff; --canvas-soft: #f6f7f5; --canvas-tint: #eff2ee; --canvas-warm: #e8eee6;
+    --filete: #dcdfdd; --divisor: #e6e9e6; --filete-forte: #b9bfbb; --papel-2: var(--canvas-soft);
+    /* Papéis */
+    --bg: var(--canvas-soft); --card: var(--canvas); --text: var(--tinta-900); --muted: var(--tinta-500);
+    --line: var(--filete); --accent: var(--verde-700); --accent-text: #ffffff; --acao-pressionada: var(--verde-800);
+    --foco: var(--verde-700); --ok: var(--verde-700); --ok-bg: var(--verde-100);
     --warn: #6b5310; --warn-bg: #fdf9ec; --warn-line: #c9a227; --err: #a4261d; --err-bg: #fbeeec;
-    --fonte: "Instrument Sans", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-    --fonte-titulo: Montserrat, "Segoe UI", Roboto, Arial, sans-serif;
+    --fonte: Inter, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    --fonte-titulo: var(--fonte);
+    --fonte-serifa: Georgia, Gelasio, "Times New Roman", serif;
+    --raio-botao: 4px; --raio-campo: 6px; --raio-cartao: 8px;
+    --largura: 1180px; --margem: 32px;
     color-scheme: light;
   }
+  @media (max-width: 770px) { :root { --margem: 16px; } }
   * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 var(--fonte); }
-  .topo { background: #fff; border-bottom: 1px solid var(--line); }
-  .topo-in { max-width: 1180px; margin: 0 auto; padding: 14px 16px; display: flex; align-items: center; gap: 16px; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 400 16px/1.4 var(--fonte); letter-spacing: 0; }
+
+  /* Cabeçalho: faixa branca, sem filete; o degrau para a faixa de abertura faz a separação. */
+  .topo { background: var(--canvas); }
+  .topo-in { max-width: var(--largura); margin: 0 auto; padding: 18px var(--margem); display: flex; align-items: center; gap: 18px; }
   .logo { display: block; height: 48px; width: auto; }
-  .aviso-base { background: var(--warn-bg); border-bottom: 1px solid var(--warn-line); color: var(--warn); }
-  .aviso-base > div { max-width: 1180px; margin: 0 auto; padding: 10px 16px; font-size: 14px; }
-  .aviso-base b { font-weight: 700; }
-  @media (max-width: 520px) { .logo { height: 38px; } .topo-app { font-size: 13px; } }
+  @media (max-width: 520px) { .logo { height: 38px; } .topo-app { font-size: 14px; } }
   .topo-sep { width: 1px; align-self: stretch; background: var(--line); }
-  .topo-app { font-weight: 500; color: var(--tinta-600); }
-  .intro { max-width: 1180px; margin: 0 auto; padding: 28px 16px 4px; }
-  .rotulo { margin: 0 0 8px; color: var(--verde-700); font-size: 12px; font-weight: 700;
-            text-transform: uppercase; letter-spacing: .14em; }
-  .intro h1 { margin: 0; font: 600 clamp(26px, 2.2vw + 14px, 36px)/1.15 var(--fonte-titulo);
-              letter-spacing: -.02em; color: var(--tinta-900); }
+  .topo-app { font: 600 16px/1.2 var(--fonte); color: var(--tinta-900); }
+  .aviso-base { background: var(--warn-bg); color: var(--warn); }
+  .aviso-base > div { max-width: var(--largura); margin: 0 auto; padding: 12px var(--margem); font-size: 14px; }
+  .aviso-base b { font-weight: 700; }
+
+  /* Faixa de abertura: de ponta a ponta, título em serifa. */
+  .intro { background: var(--canvas-warm); padding: 48px max(var(--margem), calc((100% - var(--largura)) / 2 + var(--margem))); }
+  .rotulo { margin: 0 0 12px; color: var(--verde-800); font: 600 14px/20px var(--fonte); }
+  .intro h1 { margin: 0; font: 400 clamp(30px, 2.4vw + 16px, 40px)/1.2 var(--fonte-serifa); color: var(--tinta-900); }
   .intro h1 em { font-style: normal; color: var(--verde-700); }
-  .intro p.sub { margin: 8px 0 0; color: var(--tinta-600); max-width: 720px; }
-  main { max-width: 1180px; margin: 0 auto; padding: 8px 16px 48px; }
-  .card { background: var(--card); border: 1px solid var(--line); border-top: 3px solid var(--verde-700);
-          padding: 20px; margin-top: 20px; }
-  .card h2 { margin: 0 0 14px; font: 600 18px/1.2 var(--fonte-titulo); letter-spacing: -.01em; color: var(--tinta-900); }
-  .grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
-  label { display: block; font-size: 13px; font-weight: 500; color: var(--tinta-600); margin-bottom: 5px; }
-  input, select { width: 100%; padding: 9px 11px; font: inherit; color: var(--text);
-                  background: #fff; border: 1px solid var(--filete-forte); border-radius: 0; }
-  input::placeholder { color: #9aa3a7; }
-  input:focus, select:focus { outline: 2px solid var(--verde-700); outline-offset: -1px; border-color: var(--verde-700); }
-  .hint { font-size: 12px; color: var(--muted); margin-top: 3px; }
+  .intro p.sub { margin: 18px 0 0; font: 400 18px/1.4 var(--fonte); color: var(--tinta-600); max-width: 720px; }
+
+  main { max-width: var(--largura); margin: 0 auto; padding: 16px var(--margem) 48px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--raio-cartao);
+          padding: 24px; margin-top: 32px; }
+  .card h2 { margin: 0 0 18px; font: 800 20px/1.2 var(--fonte); color: var(--tinta-900); }
+  .grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+
+  /* Campos */
+  label { display: block; font: 500 14px/1.2 var(--fonte); color: var(--tinta-900); margin-bottom: 6px; }
+  input, select { width: 100%; padding: 10px 12px; font: inherit; font-size: 15px; color: var(--text);
+                  background: var(--canvas); border: 1px solid var(--filete-forte); border-radius: var(--raio-campo); }
+  input::placeholder { color: var(--tinta-300); }
+  input:focus, select:focus { outline: 2px solid var(--foco); outline-offset: -1px; border-color: var(--foco); }
+  :focus-visible { outline: 2px solid var(--foco); outline-offset: 2px; }
+  .hint { font: 400 12px/1.5 var(--fonte); color: var(--muted); margin-top: 4px; }
+
+  /* Lista de cClassTrib: plana, com filete em vez de sombra. */
   .combo { position: relative; }
-  .combo input { padding-right: 30px; }
-  .combo-seta { position: absolute; right: 1px; top: 1px; bottom: 1px; width: 28px; padding: 0; border: 0;
+  .combo input { padding-right: 34px; }
+  .combo-seta { position: absolute; right: 1px; top: 1px; bottom: 1px; width: 32px; padding: 0; border: 0;
                 background: none; color: var(--muted); cursor: pointer; }
-  .combo-lista { position: absolute; z-index: 20; left: 0; top: calc(100% + 2px); width: max(100%, 460px);
+  .combo-lista { position: absolute; z-index: 20; left: 0; top: calc(100% + 4px); width: max(100%, 460px);
                  max-width: calc(100vw - 32px); max-height: 320px; overflow-y: auto; margin: 0; padding: 4px 0;
                  list-style: none; background: var(--card); border: 1px solid var(--filete-forte);
-                 box-shadow: 0 8px 24px rgba(20, 24, 26, .14); }
-  .combo-lista li { padding: 6px 10px; cursor: pointer; font-size: 13px; line-height: 1.35; }
+                 border-radius: var(--raio-campo); }
+  .combo-lista li { padding: 8px 12px; cursor: pointer; font-size: 14px; line-height: 1.35; }
   .combo-lista li b { font-variant-numeric: tabular-nums; margin-right: 6px; }
-  .combo-lista li:hover { background: var(--verde-050); }
+  .combo-lista li:hover { background: var(--canvas-tint); }
   .combo-lista li.atual { background: var(--verde-100); }
   .combo-lista li.ativo { background: var(--accent); color: var(--accent-text); }
   .combo-lista li.vazio { color: var(--muted); cursor: default; }
-  .campoNcm { margin-top: 10px; }
-  label.check { display: flex; align-items: flex-start; gap: 8px; margin: 0 0 6px; font-size: 14px;
+  .campoNcm { margin-top: 12px; }
+  label.check { display: flex; align-items: flex-start; gap: 8px; margin: 0 0 8px; font-size: 15px;
                 font-weight: 400; color: var(--text); cursor: pointer; }
   label.check input { width: auto; margin: 3px 0 0; accent-color: var(--verde-700); }
   label.check.desativado { color: var(--muted); cursor: not-allowed; }
+
   /* Painel "Campos do documento": o regime no vocabulário da nota e a apuração de cada tributo. */
-  .campos-doc { margin-top: 16px; padding: 12px 14px; border: 1px solid var(--line); background: var(--papel-2);
-                display: grid; gap: 6px 24px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
-  .campos-doc h3 { margin: 0 0 2px; font-size: 11px; font-weight: 700; color: var(--muted);
-                   text-transform: uppercase; letter-spacing: .1em; }
+  .campos-doc { margin-top: 18px; padding: 16px 20px; border-radius: var(--raio-cartao); background: var(--canvas-tint);
+                display: grid; gap: 8px 24px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+  .campos-doc h3 { margin: 0 0 2px; font: 600 12px/20px var(--fonte); color: var(--tinta-600); }
   .campos-doc p { margin: 0; font-size: 14px; }
   .campos-doc code { font: 600 13px/1.4 Consolas, "Courier New", monospace; color: var(--verde-800); }
   .campos-doc .fora { grid-column: 1 / -1; margin: 4px 0 0; }
+
   /* "i" com as alíquotas usadas: aparece ao passar o mouse ou ao focar pelo teclado. */
   .info-aliq { position: relative; display: inline-flex; align-items: center; justify-content: center;
                width: 16px; height: 16px; margin-left: 4px; border-radius: 50%; vertical-align: 1px;
                background: var(--verde-700); color: #fff; font: italic 700 11px/1 Georgia, serif; cursor: help; }
   .info-aliq.sem { background: var(--warn-line); }
-  .info-aliq:focus { outline: 2px solid var(--verde-700); outline-offset: 2px; }
+  .info-aliq:focus { outline: 2px solid var(--foco); outline-offset: 2px; }
   .info-tip { display: none; position: absolute; z-index: 30; left: -8px; top: calc(100% + 8px); width: 300px;
-              padding: 10px 12px; background: var(--tinta-900); color: #fff; font: 400 12.5px/1.45 var(--fonte);
-              font-style: normal; text-align: left; box-shadow: 0 8px 24px rgba(20, 24, 26, .25); }
+              padding: 12px 16px; background: var(--tinta-900); color: #fff; font: 400 13px/1.45 var(--fonte);
+              font-style: normal; text-align: left; border-radius: var(--raio-campo); }
   .info-tip::before { content: ""; position: absolute; left: 12px; top: -6px; border: 6px solid transparent;
                       border-top: 0; border-bottom-color: var(--tinta-900); }
   .info-tip b { color: #b9e0ae; font-weight: 600; }
   .info-aliq:hover .info-tip, .info-aliq:focus .info-tip { display: block; }
   .campoNcm .obrig { color: var(--warn); }
+
   /* Linha de alíquotas do item (vem do bloco de Anexos). */
-  .aliqItem { margin-top: 12px; padding-top: 10px; border-top: 1px dashed var(--filete-forte);
-              font-size: 13px; color: var(--tinta-600); }
+  .aliqItem { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--divisor);
+              font-size: 14px; color: var(--tinta-600); }
   .aliqItem b { color: var(--tinta-900); font-weight: 600; }
   .aliqItem.sem { color: var(--warn); }
+
   /* Bloco "Alíquotas do Simples (Anexos)". */
-  .anexos { margin-top: 16px; border: 1px solid var(--line); background: #fff; }
-  .anexos > summary { cursor: pointer; padding: 10px 14px; font: 600 15px/1.4 var(--fonte-titulo); color: var(--tinta-900); }
+  .anexos { margin-top: 18px; border: 1px solid var(--line); border-radius: var(--raio-cartao); background: var(--canvas); }
+  .anexos > summary { cursor: pointer; padding: 14px 20px; font: 800 16px/1.4 var(--fonte); color: var(--tinta-900); }
   .anexos > summary .hint { display: inline; margin-left: 8px; font: 400 13px var(--fonte); }
-  .anexos-corpo { padding: 0 14px 14px; }
-  .anexos-topo { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+  .anexos-corpo { padding: 0 20px 20px; }
+  .anexos-topo { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
   .tabela-anexos td, .tabela-anexos th { white-space: normal; vertical-align: middle; }
   .tabela-anexos th:nth-child(2), .tabela-anexos td:nth-child(2) { text-align: right; }
   .tabela-anexos td:last-child, .tabela-anexos th:last-child { text-align: left; color: var(--muted); }
-  .tabela-anexos input { width: 120px; padding: 6px 8px; text-align: right; }
-  .tabela-anexos input[readonly] { background: var(--papel-2); color: var(--tinta-600); border-color: var(--line); }
+  .tabela-anexos input { width: 120px; padding: 6px 10px; text-align: right; }
+  .tabela-anexos input[readonly] { background: var(--canvas-soft); color: var(--tinta-600); border-color: var(--line); }
   .tabela-anexos tr.usado { background: var(--verde-050); }
   .tabela-anexos tr.usado td:first-child { font-weight: 700; color: var(--verde-800); }
   .tabela-anexos tr.usado td:last-child { color: var(--verde-800); }
-  button.ref { border: 0; background: none; color: var(--accent); padding: 0; margin-top: 10px; font-size: 13px;
-               text-decoration: underline; }
-  button.ref:hover { background: none; }
-  button.detalhar { border: 0; background: none; color: var(--accent); padding: 0; margin-top: 4px; font-size: 12px;
-                    text-decoration: underline; }
-  button.detalhar:hover { background: none; }
-  .item input[readonly] { background: var(--papel-2); color: var(--tinta-600); border-color: var(--line); }
-  .baseComposicao { margin-top: 8px; font-size: 12px; color: var(--verde-800); }
-  dialog.dlg-base { border: 1px solid var(--line); border-top: 3px solid var(--verde-700); padding: 0;
-                    width: min(780px, calc(100vw - 32px)); color: var(--text); }
+
+  /* Ações em texto: link verde, sem sublinhado (sublinha só ao passar o mouse). */
+  button.ref, button.detalhar, button.explicar { border: 0; background: none; color: var(--accent); padding: 0;
+               font-weight: 500; text-decoration: none; border-radius: 0; }
+  button.ref { margin-top: 12px; font-size: 14px; }
+  button.detalhar { margin-top: 6px; font-size: 13px; }
+  button.explicar { padding: 0 4px; font-size: 13px; }
+  button.ref:hover, button.detalhar:hover, button.explicar:hover { background: none; text-decoration: underline; }
+  .item input[readonly] { background: var(--canvas-soft); color: var(--tinta-600); border-color: var(--line); }
+  .baseComposicao { margin-top: 8px; font-size: 13px; color: var(--verde-800); }
+
+  /* Janela da base detalhada: cartão com filete, sem sombra. */
+  dialog.dlg-base { border: 1px solid var(--line); border-radius: var(--raio-cartao); padding: 0; overflow: hidden;
+                    width: min(780px, calc(100vw - 32px)); color: var(--text); background: var(--canvas); }
   dialog.dlg-base::backdrop { background: rgba(20, 24, 26, .45); }
-  .dlg-corpo { padding: 18px 20px; max-height: calc(100vh - 140px); overflow-y: auto; }
-  .dlg-corpo h3 { margin: 0 0 4px; font: 600 18px/1.2 var(--fonte-titulo); color: var(--tinta-900); }
+  .dlg-corpo { padding: 24px; max-height: calc(100vh - 140px); overflow-y: auto; }
+  .dlg-corpo h3 { margin: 0 0 6px; font: 800 20px/1.2 var(--fonte); color: var(--tinta-900); }
   .campos-base td, .campos-base th { white-space: normal; vertical-align: middle; }
   .campos-base th:nth-child(n+2), .campos-base td:nth-child(n+2) { text-align: center; }
   .campos-base td:nth-child(2) { text-align: right; }
   .campos-base tr.grupo td { font-weight: 700; color: var(--verde-800); background: var(--verde-050); text-align: left; }
   .campos-base code { color: var(--muted); font-size: 12px; margin-left: 6px; }
-  .campos-base input { width: 150px; padding: 6px 8px; text-align: right; }
+  .campos-base input { width: 150px; padding: 6px 10px; text-align: right; }
   .campos-base input.invalido { border-color: var(--err); outline-color: var(--err); }
-  .marca { display: inline-block; padding: 1px 7px; font-size: 11px; font-weight: 700; letter-spacing: .04em;
-           background: var(--verde-100); color: var(--verde-800); border: 1px solid var(--verde-400); }
-  .dlg-totais { margin-top: 14px; }
-  .dlg-acoes { display: flex; justify-content: flex-end; gap: 10px; padding: 12px 20px;
-               border-top: 1px solid var(--line); background: var(--papel-2); }
-  .campoIss { margin-top: 12px; display: grid; gap: 14px; grid-template-columns: repeat(3, 1fr); }
+  .marca { display: inline-block; padding: 1px 8px; font-size: 12px; font-weight: 600; border-radius: var(--raio-botao);
+           background: var(--verde-100); color: var(--verde-800); }
+  .dlg-totais { margin-top: 16px; }
+  .dlg-acoes { display: flex; justify-content: flex-end; gap: 12px; padding: 16px 24px; background: var(--canvas-tint); }
+
+  .campoIss { margin-top: 14px; display: grid; gap: 16px; grid-template-columns: repeat(3, 1fr); }
   @media (max-width: 900px) { .campoIss { grid-template-columns: 1fr; } }
-  .campoNbs { margin-top: 10px; }
-  .item { border: 1px solid var(--line); background: var(--papel-2); padding: 14px; margin-bottom: 14px; }
-  .item-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
-  .item-head strong { font: 600 14px var(--fonte-titulo); color: var(--verde-800); }
+  .campoNbs { margin-top: 12px; }
+
+  /* Item: um degrau abaixo do cartão, sem filete. */
+  .item { background: var(--canvas-soft); border: 1px solid var(--divisor); border-radius: var(--raio-cartao);
+          padding: 20px; margin-bottom: 16px; }
+  .item-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+  .item-head strong { font: 800 16px/1.2 var(--fonte); color: var(--verde-800); }
   .item .grid { grid-template-columns: 2fr 2fr 1fr 1fr; }
   @media (max-width: 900px) { .item .grid { grid-template-columns: 1fr 1fr; } }
   @media (max-width: 520px) { .item .grid { grid-template-columns: 1fr; } }
-  button { font: inherit; font-weight: 500; border-radius: 0; padding: 10px 18px; cursor: pointer;
-           border: 1px solid var(--verde-700); background: #fff; color: var(--verde-700); }
-  button:hover { background: var(--verde-050); }
-  button.primary { background: var(--verde-700); color: #fff; font-weight: 600; padding: 11px 28px; }
-  button.primary:hover { background: var(--verde-800); border-color: var(--verde-800); }
-  .combo-seta:hover, button.link:hover, button.explicar:hover { background: none; }
+
+  /* Botões: uma cor de ação (verde Greentax), raio 4px, 10px 16px. O secundário é contorno em tinta. */
+  button { font: 500 14px/1.2 var(--fonte); border-radius: var(--raio-botao); padding: 10px 16px; cursor: pointer;
+           border: 1px solid var(--tinta-900); background: transparent; color: var(--tinta-900); }
+  button:hover { background: rgba(20, 24, 26, .08); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); padding: 10px 24px; }
+  button.primary:hover, button.primary:active { background: var(--acao-pressionada); border-color: var(--acao-pressionada); }
+  button:active { background: rgba(20, 24, 26, .14); }
+  .combo-seta:hover, button.link:hover, button.combo-seta:active { background: none; }
   button.link { border: 0; background: none; color: var(--err); padding: 2px 6px; font-size: 13px; }
-  button:disabled { opacity: .6; cursor: wait; }
-  .label-acao { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 5px; }
+  button:disabled, button.primary:disabled { background: var(--canvas-soft); color: var(--tinta-300);
+           border-color: var(--line); cursor: not-allowed; }
+  .label-acao { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
   .label-acao label { margin-bottom: 0; }
-  button.mini { padding: 1px 10px; font-size: 12px; }
-  .actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 4px; }
-  .msg { padding: 12px 14px; margin-top: 14px; border-left: 4px solid currentColor; }
-  .msg.err { background: var(--err-bg); color: var(--err); }
-  .msg.warn { background: var(--warn-bg); color: var(--warn); border-left-color: var(--warn-line); }
-  .msg.ok { background: var(--ok-bg); color: var(--ok); }
+  button.mini { padding: 3px 10px; font-size: 12px; }
+  .actions { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 8px; }
+
+  /* Mensagens: superfície tingida com raio de cartão. */
+  .msg { padding: 12px 18px; margin-top: 16px; border-radius: var(--raio-cartao); border: 1px solid transparent; }
+  .msg.err { background: var(--err-bg); color: var(--err); border-color: #f0cfca; }
+  .msg.warn { background: var(--warn-bg); color: var(--warn); border-color: #efe0a8; }
+  .msg.ok { background: var(--ok-bg); color: var(--ok); border-color: #c9dfc5; }
+  .msg ul { margin: 6px 0 0; padding-left: 18px; }
   .card-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;
-               margin-bottom: 14px; }
+               margin-bottom: 18px; }
   .card-head h2 { margin: 0; }
-  .importar { display: flex; align-items: center; gap: 10px; }
+  .importar { display: flex; align-items: center; gap: 12px; }
   .importar .hint { margin: 0; }
-  #importInfo { margin: 0 0 14px; }
+  #importInfo { margin: 0 0 16px; }
   #importInfo p { margin: 0; }
   body.arrastando main { outline: 3px dashed var(--verde-400); outline-offset: -6px; }
-  .msg ul { margin: 6px 0 0; padding-left: 18px; }
-  .totais { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
-  .tot { border: 1px solid var(--line); background: var(--papel-2); padding: 12px 14px; }
-  .tot span { display: block; font-size: 11px; font-weight: 700; color: var(--muted);
-              text-transform: uppercase; letter-spacing: .1em; }
-  .tot b { font: 600 21px/1.3 var(--fonte-titulo); font-variant-numeric: tabular-nums; color: var(--tinta-900); }
-  .tot.main { background: var(--verde-700); border-color: var(--verde-700); }
-  .tot.main span { color: rgba(255, 255, 255, .78); }
+
+  /* Totais: painéis na escada; o principal em verde Greentax, como as faixas fortes do Oracle. */
+  .totais { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
+  .tot { background: var(--canvas-tint); border-radius: var(--raio-cartao); padding: 16px 20px; }
+  .tot span { display: block; font: 600 12px/20px var(--fonte); color: var(--tinta-600); }
+  .tot b { font: 800 22px/1.3 var(--fonte); font-variant-numeric: tabular-nums; color: var(--tinta-900); }
+  .tot.main { background: var(--verde-700); }
+  .tot.main span { color: rgba(255, 255, 255, .82); }
   .tot.main b { color: #fff; }
-  .table-wrap { overflow-x: auto; margin-top: 14px; }
-  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
-  th, td { text-align: right; padding: 7px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+
+  /* Tabelas: cabeçalho em superfície tingida, linhas com filete. */
+  .table-wrap { overflow-x: auto; margin-top: 16px; }
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: 15px; }
+  th, td { text-align: right; padding: 10px 12px; border-bottom: 1px solid var(--line); white-space: nowrap; }
   th:first-child, td:first-child, th:nth-child(2), td:nth-child(2) { text-align: left; }
-  th { font-size: 11px; color: var(--muted); font-weight: 700; text-transform: uppercase; letter-spacing: .08em;
-       border-bottom: 2px solid var(--verde-700); }
-  .badge { display: inline-block; padding: 2px 8px; font-size: 12px; font-weight: 600; }
+  th { font: 600 12px/20px var(--fonte); color: var(--tinta-600); background: var(--canvas-tint); }
+  .badge { display: inline-block; padding: 2px 8px; font-size: 12px; font-weight: 600; border-radius: var(--raio-botao); }
   .b-ok { background: var(--ok-bg); color: var(--ok); }
   .b-warn { background: var(--warn-bg); color: var(--warn); }
   .b-err { background: var(--err-bg); color: var(--err); }
@@ -193,16 +232,17 @@
   .memoria-item dl { margin: 6px 0 2px; display: grid; grid-template-columns: max-content 1fr; gap: 4px 10px; }
   .memoria-item dt { font-weight: 600; }
   .memoria-item dd { margin: 0; color: var(--muted); }
-  button.explicar { border: 0; background: none; color: var(--accent); padding: 0 4px; font-size: 12px;
-                    text-decoration: underline; }
-  .explicacao { margin: 4px 0 6px; padding: 6px 10px; border-left: 3px solid currentColor;
+  .explicacao { margin: 4px 0 6px; padding: 8px 12px; border-left: 3px solid currentColor;
                 color: var(--text); background: var(--card); font-size: 13px; }
   .explicacao b { display: block; }
-  footer { background: var(--verde-900); color: rgba(255, 255, 255, .72); font-size: 13px; }
-  .rodape-in { max-width: 1180px; margin: 0 auto; padding: 20px 16px; display: flex; flex-wrap: wrap;
+
+  /* Rodapé: faixa verde-escura da Greentax, de ponta a ponta. */
+  footer { background: var(--verde-900); color: rgba(255, 255, 255, .78); font: 400 12px/20px var(--fonte); }
+  .rodape-in { max-width: var(--largura); margin: 0 auto; padding: 24px var(--margem); display: flex; flex-wrap: wrap;
                gap: 8px 16px; justify-content: space-between; align-items: center; }
   .logo-rodape { display: block; height: 40px; width: auto; }
-  footer a { color: #fff; }
+  footer a { color: #fff; text-decoration: none; }
+  footer a:hover { text-decoration: underline; }
   [hidden] { display: none !important; }
 </style>
 </head>

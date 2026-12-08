@@ -35,6 +35,11 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
   o detalhamento confirmado, a base do item é a RBSN derivada e fica travada; as bases Regular e do
   IS são só informativas. O que vai para a API não muda (`baseCalculo`).
 - Importação de XML: os valores da nota preenchem o detalhamento da base de cada item.
+- Tela: visual refeito com a estrutura do design do Oracle (getdesign.md) e as cores da Greentax:
+  superfícies em degraus no lugar de sombras e filetes de destaque, faixa de abertura com título em
+  serifa, raios de 4px (botões), 6px (campos) e 8px (cartões), fonte Inter com a
+  hierarquia pelo peso e sem espaçamento extra entre letras. Uma só cor de ação (verde Greentax). O
+  comportamento da tela e o que vai para a API não mudam.
 
 ### Corrigido
 
