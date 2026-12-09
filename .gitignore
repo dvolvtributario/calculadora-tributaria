@@ -29,3 +29,6 @@ replay_pid*
 # Personalizacao empresa: artefatos gerados
 target/
 calculadora/db/*.db
+
+# Pacote de instalação no servidor (deploy/empacotar.ps1)
+dist/

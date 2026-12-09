@@ -188,6 +188,14 @@ management:
       path-mapping:
         prometheus: "metrics"
 
+regime-regular:
+  # API do regime regular da Receita (calculadora-rtc-regime-regular), usada pela tela no
+  # "Comparar com outro regime". Roda ao lado desta, só para a própria máquina: não precisa de
+  # porta liberada na rede. Ver RegimeRegularController e deploy/LEIA-ME.md.
+  url: ${REGIME_REGULAR_URL:http://localhost:8083/api}
+  connect-timeout: 3s
+  read-timeout: 30s
+
 versao:
   # URL do endpoint /versao da instalação online usada pelo comparador de versões (modo offline).
   # Sobrescrever por variável de ambiente para apontar para outra nuvem/URL.

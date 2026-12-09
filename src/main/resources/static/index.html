@@ -243,6 +243,21 @@
   .logo-rodape { display: block; height: 40px; width: auto; }
   footer a { color: #fff; text-decoration: none; }
   footer a:hover { text-decoration: underline; }
+  /* Comparar com outro regime: os dois resultados lado a lado. */
+  .regular-topo { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
+  .comparacao { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
+  .regime-card { background: var(--canvas-tint); border-radius: var(--raio-cartao); padding: 20px 24px; }
+  .regime-card.menor { background: var(--verde-050); outline: 1px solid #c9dfc5; }
+  .regime-card h3 { margin: 0; font: 800 16px/1.4 var(--fonte); color: var(--tinta-900); }
+  .regime-card .valor { display: block; margin: 6px 0 12px; font: 800 28px/1.2 var(--fonte);
+                        font-variant-numeric: tabular-nums; color: var(--tinta-900); }
+  .regime-card dl { margin: 0; display: grid; grid-template-columns: 1fr auto; gap: 4px 16px; font-size: 14px; }
+  .regime-card dt { color: var(--tinta-600); }
+  .regime-card dd { margin: 0; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .regime-card .hint { margin-top: 12px; }
+  .etiqueta-menor { display: inline-block; margin-left: 8px; padding: 0 8px; border-radius: var(--raio-botao);
+                    background: var(--verde-700); color: #fff; font: 600 12px/20px var(--fonte); vertical-align: 1px; }
+  h3.titulo-res { margin: 32px 0 12px; font: 800 16px/1.2 var(--fonte); color: var(--tinta-900); }
   [hidden] { display: none !important; }
 </style>
 </head>
@@ -317,6 +332,11 @@
             <option value="3">3 - Federais e ISS fora do Simples</option>
           </select>
         </div>
+        <div class="campoComparar" hidden>
+          <label>Cálculo comparativo</label>
+          <label class="check"><input type="checkbox" id="comparar"> Comparar com outro regime</label>
+          <div class="hint" id="hintComparar"></div>
+        </div>
         <div>
           <label for="tpEnteGov">Compra governamental</label>
           <select id="tpEnteGov">
@@ -330,6 +350,36 @@
         </div>
       </div>
       <div id="camposDoc" class="campos-doc" hidden></div>
+      <!-- Comparar com outro regime: o que só o regime regular usa (local da operação e alíquotas nominais). -->
+      <details id="blocoRegular" class="anexos" hidden>
+        <summary>Regime regular (comparação) <span id="resumoRegular" class="hint"></span></summary>
+        <div class="anexos-corpo">
+          <div class="regular-topo">
+            <div>
+              <label for="uf">UF do local da operação</label>
+              <select id="uf"><option value="">Carregando...</option></select>
+            </div>
+            <div>
+              <label for="municipio">Município</label>
+              <select id="municipio" disabled><option value="">Escolha a UF</option></select>
+            </div>
+            <div>
+              <label for="aliqCbs">CBS (%)</label>
+              <input id="aliqCbs" inputmode="decimal" maxlength="12" placeholder="a informar">
+            </div>
+            <div>
+              <label for="aliqIbsUf">IBS estadual (%)</label>
+              <input id="aliqIbsUf" inputmode="decimal" maxlength="12">
+            </div>
+            <div>
+              <label for="aliqIbsMun">IBS municipal (%)</label>
+              <input id="aliqIbsMun" inputmode="decimal" maxlength="12">
+            </div>
+          </div>
+          <div class="hint" id="hintRegular"></div>
+          <div class="msg err" id="erroUfs" hidden></div>
+        </div>
+      </details>
       <!-- Alíquotas do Simples: uma linha por Anexo, valem para todos os itens da operação. -->
       <details id="blocoAnexos" class="anexos">
         <summary>Alíquotas do Simples (Anexos) <span id="resumoAnexos" class="hint"></span></summary>
@@ -389,6 +439,8 @@
 
   <section class="card" id="resultado" hidden>
     <h2>Resultado</h2>
+    <div id="comparacao" hidden></div>
+    <h3 class="titulo-res" id="tituloSimples" hidden>Simples Nacional</h3>
     <div class="totais" id="totais"></div>
     <div class="table-wrap">
       <table>
@@ -400,6 +452,21 @@
         </thead>
         <tbody id="linhas"></tbody>
       </table>
+    </div>
+    <div id="blocoResRegular" hidden>
+      <h3 class="titulo-res">Regime regular</h3>
+      <div class="msg err" id="erroRegular" hidden></div>
+      <div class="table-wrap" id="tabelaRegular">
+        <table>
+          <thead>
+            <tr>
+              <th>Item</th><th>Situação</th><th>Base IBS/CBS</th><th>% CBS</th><th>CBS</th>
+              <th>% IBS UF</th><th>% IBS Mun.</th><th>IBS</th><th>IS</th><th>Total item</th>
+            </tr>
+          </thead>
+          <tbody id="linhasRegular"></tbody>
+        </table>
+      </div>
     </div>
   </section>
 </main>
@@ -680,7 +747,7 @@
   }
   // Atualiza o bloco (fator "r", Anexos em uso, valores da 1ª faixa) e a linha de alíquotas de cada item.
   function atualizarAnexos() {
-    var r = regimeDoDocumento();
+    var r = regimeSimples();
     var bloco = $('blocoAnexos');
     bloco.hidden = !!(r && (!r.calcula || r.somenteReceita));
     var emp = daEmpresa();
@@ -745,8 +812,8 @@
     regular: 'Contribuinte não optante pelo Simples Nacional.'
   };
   var APURACAO = { sn: 'Simples Nacional', regular: 'Regime regular', pendente: 'Pendente/suspenso' };
-  function regimeDoDocumento() {
-    var enq = $('enquadramento').value;
+  function regimeDoDocumento(enqForcado) {
+    var enq = enqForcado || $('enquadramento').value;
     if (!enq) return null;
     var nfse = ehNfse();
     // Opção pendente nos documentos com CRT não leva sublimite nem a opção pelo regime regular.
@@ -779,14 +846,39 @@
     r.cbs = optou ? APURACAO.regular : noSimples;
     return r;
   }
+  // Comparar com outro regime (Simples <-> regime regular). Com o emitente do regime regular, o lado do
+  // Simples é a mesma operação como optante (ME/EPP), com o sublimite informado na tela.
+  function comparando() { return !document.querySelector('.campoComparar').hidden && $('comparar').checked; }
+  function regimeSimples() {
+    return regimeDoDocumento($('enquadramento').value === 'regular' && comparando() ? 'sn' : null);
+  }
   // Mostra as caixas do optante, o painel "Campos do documento" e trava o Calcular fora do escopo.
   function atualizarRegime() {
     var enq = $('enquadramento').value;
     var nfse = ehNfse();
     var optante = enq === 'sn' || enq === 'pendente';
     $('descEnquadramento').textContent = DESC_ENQUADRAMENTO[enq] || '';
-    document.querySelector('.campoOptante').hidden = !optante;
-    document.querySelector('.campoRegApTrib').hidden = !nfse || !optante;
+    // Comparar com outro regime: do Simples com o regime regular, e do regime regular com o Simples.
+    var podeComparar = enq === 'sn' || enq === 'regular';
+    document.querySelector('.campoComparar').hidden = !podeComparar;
+    var jaRegular = enq === 'sn' && $('optouRegular').checked;
+    if (jaRegular) $('comparar').checked = false;
+    $('comparar').disabled = jaRegular;
+    $('comparar').closest('label').classList.toggle('desativado', jaRegular);
+    $('hintComparar').textContent = !podeComparar ? ''
+      : jaRegular ? 'A empresa já apura o IBS e a CBS pelo regime regular.'
+      : enq === 'sn' ? 'Calcula a mesma operação também pelo regime regular, lado a lado.'
+      : 'Calcula a mesma operação também como optante do Simples Nacional, lado a lado.';
+    var comp = comparando();
+    // Emitente do regime regular comparado com o Simples: as caixas valem para o lado do Simples (sem a opção
+    // pelo regime regular, que tornaria a comparação vazia).
+    var simplesHipotetico = enq === 'regular' && comp;
+    if (simplesHipotetico) $('optouRegular').checked = false;
+    $('optouRegular').closest('label').hidden = simplesHipotetico;
+    document.querySelector('.campoOptante').hidden = !optante && !simplesHipotetico;
+    document.querySelector('.campoRegApTrib').hidden = !nfse || !(optante || simplesHipotetico);
+    $('blocoRegular').hidden = !comp;
+    if (comp) prepararRegular();
     // Nos documentos com CRT a opção pendente não tem como levar sublimite nem a opção pelo regime regular.
     var travar = enq === 'pendente' && !nfse;
     ['sublimite', 'optouRegular'].forEach(function (id) {
@@ -820,14 +912,141 @@
           ? '<div><h3>Apuração na operação</h3><p>IBS · ' + esc(r.ibs) + '<br>CBS · ' + esc(r.cbs) + '</p></div>' +
             (r.somenteReceita ? '<p class="fora msg warn">O cálculo devolve só a receita bruta do Simples por item, ' +
               'sem IBS e CBS (apurados pelo regime regular).</p>' : '')
-          : '<p class="fora msg warn"><b>Sem cálculo.</b> ' + esc(r.motivo) + '</p>');
+          : simplesHipotetico
+            ? '<div><h3>Apuração na operação</h3><p>IBS · Regime regular<br>CBS · Regime regular</p></div>' +
+              '<p class="fora msg ok">Comparação: a operação também é calculada como optante do Simples Nacional (' +
+              (nfse ? 'opSimpNac <code>3</code>' : 'CRT <code>' + esc(regimeSimples().CRT) + '</code>') + ').</p>'
+            : '<p class="fora msg warn"><b>Sem cálculo.</b> ' + esc(r.motivo) + '</p>');
     }
-    $('calcular').disabled = !!r && !r.calcula;
-    $('calcular').title = r && !r.calcula ? r.motivo : '';
+    var semCalculo = !!r && !r.calcula && !simplesHipotetico;
+    $('calcular').disabled = semCalculo;
+    $('calcular').title = semCalculo ? r.motivo : '';
     // Só a receita bruta: as alíquotas de IBS e CBS não entram no cálculo (o bloco some).
     atualizarAnexos();
   }
   function ehDocumento() { return !!$('tpDoc').value; }
+
+  // ---------- regime regular (comparação) ----------
+  // UFs e municípios vêm da API do regime regular da Receita, pelo repasse desta aplicação.
+  var ufsCarregadas = null;
+  function prepararRegular() {
+    if (!ufsCarregadas) {
+      ufsCarregadas = getJSON(API + 'regime-regular/ufs').then(function (lista) {
+        var atual = $('uf').value;
+        $('uf').innerHTML = '<option value="">Selecione...</option>' + lista.map(function (u) {
+          return '<option value="' + esc(u.sigla) + '">' + esc(u.sigla + ' - ' + u.nome) + '</option>';
+        }).join('');
+        if (atual) $('uf').value = atual;
+        $('erroUfs').hidden = true;
+        atualizarResumoRegular();
+      }).catch(function () {
+        ufsCarregadas = null;
+        $('uf').innerHTML = '<option value="">(indisponível)</option>';
+        $('erroUfs').innerHTML = '<b>Não foi possível carregar as UFs.</b> A API do regime regular não respondeu: ' +
+          'verifique se ela está em execução.';
+        $('erroUfs').hidden = false;
+      });
+    }
+    preencherIbsTransicao();
+    atualizarResumoRegular();
+  }
+  function carregarMunicipios() {
+    var uf = $('uf').value, sel = $('municipio');
+    sel.disabled = true;
+    sel.innerHTML = '<option value="">' + (uf ? 'Carregando...' : 'Escolha a UF') + '</option>';
+    atualizarResumoRegular();
+    if (!uf) return;
+    getJSON(API + 'regime-regular/ufs/municipios?siglaUf=' + encodeURIComponent(uf)).then(function (lista) {
+      if ($('uf').value !== uf) return;
+      sel.innerHTML = '<option value="">Selecione...</option>' + lista.map(function (m) {
+        return '<option value="' + esc(m.codigo) + '">' + esc(m.nome) + '</option>';
+      }).join('');
+      sel.disabled = false;
+      atualizarResumoRegular();
+    }).catch(function () { sel.innerHTML = '<option value="">(indisponível)</option>'; });
+  }
+  // Em 2027 e 2028 o IBS é cobrado a 0,05% (estadual) e 0,05% (municipal): art. 344 da LC 214/2025. A alíquota
+  // da CBS ainda não foi fixada: fica para o usuário informar a que quer simular (como no simulador oficial).
+  function preencherIbsTransicao() {
+    var ano = anoOperacao();
+    var transicao = ano === 2027 || ano === 2028;
+    ['aliqIbsUf', 'aliqIbsMun'].forEach(function (id) {
+      var inp = $(id);
+      if (!inp.value || inp.dataset.auto) {
+        inp.value = transicao ? '0,05' : '';
+        if (transicao) inp.dataset.auto = '1'; else delete inp.dataset.auto;
+      }
+    });
+    $('hintRegular').textContent = 'A alíquota da CBS de ' + (ano || 'o ano da operação') +
+      ' ainda não foi fixada: informe a alíquota que quer simular. ' +
+      (transicao ? 'Em 2027 e 2028 o IBS é cobrado a 0,05% (estadual) e 0,05% (municipal), art. 344 da LC 214/2025. '
+        : 'Informe também as alíquotas do IBS estadual e municipal do ano. ') +
+      'O cálculo é feito pela API do regime regular da Receita Federal; a CST de cada item vem do cClassTrib.';
+  }
+  function aliquotasRegular() {
+    return { cbs: paraDecimal($('aliqCbs').value), ibsEstadual: paraDecimal($('aliqIbsUf').value),
+             ibsMunicipal: paraDecimal($('aliqIbsMun').value) };
+  }
+  function faltasRegular() {
+    var a = aliquotasRegular(), f = [];
+    function ok(v) { return v !== '' && !isNaN(Number(v)) && Number(v) >= 0 && Number(v) < 100; }
+    if (!$('uf').value) f.push('UF');
+    if (!$('municipio').value) f.push('município');
+    if (!ok(a.cbs)) f.push('alíquota da CBS');
+    if (!ok(a.ibsEstadual)) f.push('alíquota do IBS estadual');
+    if (!ok(a.ibsMunicipal)) f.push('alíquota do IBS municipal');
+    return f;
+  }
+  function atualizarResumoRegular() {
+    var a = aliquotasRegular();
+    var falta = faltasRegular();
+    var mun = $('municipio').selectedOptions[0];
+    $('resumoRegular').textContent = '— ' + (falta.length ? 'falta informar: ' + falta.join(', ')
+      : $('uf').value + ' · ' + (mun ? mun.textContent : '') + ' · CBS ' + comVirgula(a.cbs) + '% · IBS ' +
+        comVirgula(a.ibsEstadual) + '% + ' + comVirgula(a.ibsMunicipal) + '%');
+    if (falta.length) $('blocoRegular').open = true;
+  }
+  // Base do regime regular: com a base detalhada, a base Regular da janela (na NFS-e, a mesma da RBSN); sem
+  // ela, a base digitada mais o IS informado, que integra a base do IBS e da CBS (como no simulador oficial).
+  function baseRegular(el) {
+    if (el._base) {
+      var t = somarBases(el._base.fam, el._base.v);
+      return ((el._base.fam === 'nfse' ? t.RBSN : t.R) / 100).toFixed(2);
+    }
+    var b = Math.round(Number(paraDecimal(el.querySelector('.baseCalculo').value) || 0) * 100);
+    var is = ehNfse() ? 0 : Math.round(Number(paraDecimal(el.querySelector('.valorIS').value) || 0) * 100);
+    return ((b + is) / 100).toFixed(2);
+  }
+  function montarRequisicaoRegular() {
+    var a = aliquotasRegular();
+    var req = {
+      id: 'tela-' + Date.now(),
+      versao: '1.0.0',
+      dhFatoGerador: $('data').value + 'T00:00:00-03:00',
+      municipio: Number($('municipio').value),
+      uf: $('uf').value,
+      tpDoc: Number($('tpDoc').value),
+      itens: []
+    };
+    if ($('tpEnteGov').value && $('tpEnteGov').value !== '0') req.gCompraGov = { tpEnteGov: Number($('tpEnteGov').value) };
+    itensEl.querySelectorAll('.item').forEach(function (el, i) {
+      var cClassTrib = el.querySelector('.cClassTrib').value.trim();
+      var item = {
+        numero: i + 1,
+        quantidade: 1,
+        unidade: 'UN',
+        cst: cClassTrib.slice(0, 3),  // a CST são os 3 primeiros dígitos do cClassTrib
+        cClassTrib: cClassTrib,
+        baseCalculo: Number(baseRegular(el)),
+        aliquotasNominais: { cbs: Number(a.cbs), ibsEstadual: Number(a.ibsEstadual), ibsMunicipal: Number(a.ibsMunicipal) }
+      };
+      var ncm = ncmDoItem(el), nbs = nbsDoItem(el);
+      if (ncm) item.ncm = ncm;
+      if (nbs) item.nbs = nbs;
+      req.itens.push(item);
+    });
+    return req;
+  }
 
   // Mostra os campos do documento escolhido: NFS-e (ISS, NBS, 1 item) ou NF-e/NFC-e (IS).
   function ajustarDocumento() {
@@ -863,7 +1082,7 @@
     // NFS-e: benefício municipal só nas atividades 12 e 13.
     el.querySelector('.campoBenefMun').hidden = !(ehNfse() && ativ && ATIVIDADES_BENEFICIO_MUNICIPAL.indexOf(ativ.codigo) >= 0);
 
-    var r = regimeDoDocumento();
+    var r = regimeSimples();
     var ano = anoOperacao();
     var al = aliquotasDoAnexo(anexo);
     var temAliq = !!(al && al.pIBS && al.pCBS);
@@ -1169,7 +1388,7 @@
   });
 
   function montarRequisicao() {
-    var regime = regimeDoDocumento();
+    var regime = regimeSimples();
     var req = {
       id: 'tela-' + Date.now(),
       versao: '2.0.0',
@@ -1216,7 +1435,7 @@
   // NFS-e (cálculo não assistido): regime no vocabulário da DPS, ISS no item e alíquotas por anexo.
   function montarRequisicaoNfse() {
     var el = itensEl.querySelector('.item');
-    var regime = regimeDoDocumento();
+    var regime = regimeSimples();
     var req = {
       id: 'tela-' + Date.now(),
       versao: '3.0.0',
@@ -1282,7 +1501,7 @@
   }
   // Anexos em uso com "alíquotas da empresa" sem IBS ou CBS válidos.
   function aliquotasEmpresaFaltando() {
-    var regime = regimeDoDocumento();
+    var regime = regimeSimples();
     if (!daEmpresa() || (regime && regime.somenteReceita)) return [];  // nada a informar
     var usados = {};
     itensEl.querySelectorAll('.item').forEach(function (el) { var a = anexoDoItem(el); if (a) usados[a] = true; });
@@ -1354,7 +1573,12 @@
     ISENCAO_MUNICIPAL: 'Par sem redistribuição do ISS (isenção municipal)',
     ISS_RETIDO: 'Par sem redistribuição do ISS (ISS retido)'
   };
-  function mostrarResultado(res) {
+  function mostrarResultado(res, regular) {
+    var comp = !!regular;
+    $('comparacao').hidden = !comp;
+    $('tituloSimples').hidden = !comp;
+    $('blocoResRegular').hidden = !comp;
+    if (comp) mostrarComparacao(res, regular);
     var t = res.total || {};
     var tot = [
       ['Total de tributos', t.totalTributos, true],
@@ -1405,6 +1629,126 @@
     $('resultado').hidden = false;
     $('resultado').scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
+  // ---------- comparação: regime regular ao lado do Simples ----------
+  var SITUACAO_REGULAR = {
+    CALCULADO: ['Calculado', 'b-ok'],
+    CALCULO_SIMULADO: ['Calculado (alíquotas informadas)', 'b-ok'],
+    NAO_IMPLEMENTADO: ['Não implementado', 'b-warn'],
+    INCONSISTENCIA_ENTRADA: ['Dados inválidos', 'b-err'],
+    FALHA_TECNICA: ['Falha técnica', 'b-err']
+  };
+  var fmtPct = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 });
+  function num(v) { var n = Number(v); return isFinite(n) ? n : 0; }
+  function centavosDe(v) { return Math.round(num(v) * 100); }
+  function regularCalculado(o) {
+    return (o.estadoItem === 'CALCULADO' || o.estadoItem === 'CALCULO_SIMULADO') && !(o.erros && o.erros.length);
+  }
+  // Alíquota que gerou o valor: com redução ou compra governamental a API manda a efetiva em gRed.
+  function aliqEfetiva(g, campo) { return g.gRed && g.gRed.pAliqEfet != null ? g.gRed.pAliqEfet : g[campo]; }
+  function memoriaRegular(m) {
+    if (!m) return '';
+    var linhas = [['CBS', m.cbs], ['IBS estadual', m.ibsUF], ['IBS municipal', m.ibsMun]]
+      .filter(function (x) { return x[1]; });
+    if (!linhas.length) return '';
+    return '<details><summary>Ver memória de cálculo</summary><dl>' + linhas.map(function (x) {
+      return '<dt>' + x[0] + '</dt><dd>' + esc(x[1]) + '</dd>';
+    }).join('') + '</dl></details>';
+  }
+  function cartaoRegime(nome, c, menor, nota) {
+    return '<div class="regime-card' + (menor ? ' menor' : '') + '"><h3>' + esc(nome) +
+      (menor ? '<span class="etiqueta-menor">Menor carga</span>' : '') + '</h3>' +
+      '<span class="valor">' + (c ? moeda(c.total / 100) : '—') + '</span>' +
+      (c ? '<dl><dt>CBS</dt><dd>' + moeda(c.cbs / 100) + '</dd><dt>IBS</dt><dd>' + moeda(c.ibs / 100) + '</dd>' +
+        '<dt>Imposto Seletivo</dt><dd>' + moeda(c.is / 100) + '</dd></dl>' : '') +
+      (nota ? '<p class="hint">' + nota + '</p>' : '') + '</div>';
+  }
+  // Valores em centavos, para a soma e a diferença não acumularem erro.
+  function mostrarComparacao(simples, regular) {
+    var corpo = regular.body || {};
+    var nfse = ehNfse();
+    var isItem = {}, isTotal = 0;
+    itensEl.querySelectorAll('.item').forEach(function (el, i) {
+      isItem[i + 1] = nfse ? 0 : centavosDe(paraDecimal(el.querySelector('.valorIS').value));
+      isTotal += isItem[i + 1];
+    });
+    var t = simples.total || {};
+    var cS = { cbs: centavosDe(t.vCBSSNtot), ibs: centavosDe(t.vIBSSNtot), is: centavosDe(t.totalIs),
+               total: centavosDe(t.totalTributos) };
+    var incompletoS = (simples.objetos || []).some(function (o) { return o.estadoItem !== 'CALCULADO'; });
+    var cR = null, incompletoR = true;
+
+    $('erroRegular').hidden = true;
+    $('tabelaRegular').hidden = !regular.ok;
+    if (!regular.ok) {
+      $('erroRegular').innerHTML = '<b>' + esc(corpo.title || (regular.status ? 'Erro ' + regular.status
+        : 'Não foi possível falar com o servidor.')) + '</b>' + (corpo.detail ? ' ' + esc(corpo.detail) : '') +
+        (corpo.errors ? listaErros(corpo.errors) : '');
+      $('erroRegular').hidden = false;
+      $('linhasRegular').innerHTML = '';
+    } else {
+      var objetos = corpo.objetos || [];
+      incompletoR = !objetos.length || !objetos.every(regularCalculado);
+      var tot = ((corpo.total || {}).tribCalc || {}).IBSCBSTot || {};
+      var mono = tot.gMono || {};
+      var cbs = centavosDe((tot.gCBS || {}).vCBS) + centavosDe(mono.vCBSMono);
+      var ibs = centavosDe((tot.gIBS || {}).vIBS) + centavosDe(mono.vIBSMono);
+      cR = { cbs: cbs, ibs: ibs, is: isTotal, total: cbs + ibs + isTotal };
+      var html = '';
+      objetos.forEach(function (o) {
+        var ibscbs = (o.tribCalc || {}).IBSCBS || {};
+        var g = ibscbs.gIBSCBS || {};
+        var uf = g.gIBSUF || {}, mu = g.gIBSMun || {}, cb = g.gCBS || {};
+        var s = SITUACAO_REGULAR[o.estadoItem] || [o.estadoItem, 'b-warn'];
+        var red = [cb, uf, mu].map(function (x) { return x.gRed ? num(x.gRed.pRedAliq) : 0; })
+          .filter(function (x) { return x > 0; })[0];
+        var calc = regularCalculado(o);
+        var isI = isItem[o.nObj] || 0;
+        var totalItem = calc ? centavosDe(cb.vCBS) + centavosDe(g.vIBS) + isI : null;
+        html += '<tr><td>' + esc(o.nObj) + '</td><td><span class="badge ' + s[1] + '">' + esc(s[0]) + '</span>' +
+          (ibscbs.CST ? '<div class="hint">CST ' + esc(ibscbs.CST) + '</div>' : '') +
+          (red ? '<div class="hint">Redução de alíquota de ' + perc(red) + '</div>' : '') +
+          (g.gTribCompraGov ? '<div class="hint">Compra governamental: alíquotas efetivas do ente</div>' : '') + '</td>' +
+          '<td>' + moeda(g.vBC) + '</td><td>' + perc(aliqEfetiva(cb, 'pCBS')) + '</td><td>' + moeda(cb.vCBS) + '</td>' +
+          '<td>' + perc(aliqEfetiva(uf, 'pIBSUF')) + '</td><td>' + perc(aliqEfetiva(mu, 'pIBSMun')) + '</td>' +
+          '<td>' + moeda(g.vIBS) + '</td>' +
+          '<td>' + (calc ? moeda(isI / 100) : '—') + '</td><td><b>' + (calc ? moeda(totalItem / 100) : '—') + '</b></td></tr>';
+        var mem = memoriaRegular(ibscbs.memoriaCalculo);
+        if (mem) html += '<tr class="memoria-item"><td colspan="10">' + mem + '</td></tr>';
+        if (o.erros && o.erros.length) html += '<tr class="erros-item"><td colspan="10">' + listaErros(o.erros) + '</td></tr>';
+      });
+      $('linhasRegular').innerHTML = html;
+    }
+
+    var a = aliquotasRegular();
+    var comparavel = cR && !incompletoR && !incompletoS;
+    var d = comparavel ? cR.total - cS.total : 0;
+    var notaR = 'Alíquotas informadas: CBS ' + esc(comVirgula(a.cbs)) + '%, IBS estadual ' +
+      esc(comVirgula(a.ibsEstadual)) + '% e municipal ' + esc(comVirgula(a.ibsMunicipal)) + '%.';
+    var notaS = $('enquadramento').value === 'regular'
+      ? 'Como optante do Simples (ME/EPP), com as alíquotas do bloco "Alíquotas do Simples".' : '';
+    var aviso = !cR ? '' : incompletoR || incompletoS
+      ? '<p class="msg warn">Há itens sem cálculo em um dos regimes: os totais não são comparáveis. Veja os ' +
+        'detalhes por item abaixo.</p>'
+      : '<p class="msg ok">' + (d === 0 ? 'Os dois regimes dão o mesmo total de tributos.'
+        : (d > 0 ? 'No Simples Nacional' : 'No regime regular') + ', ' + moeda(Math.abs(d) / 100) +
+          ' a menos de tributos (' + fmtPct.format(Math.abs(d) / Math.max(cR.total, cS.total) * 100) + '% a menos).') +
+        '</p>';
+    $('comparacao').innerHTML = '<div class="comparacao">' +
+      cartaoRegime('Regime regular', cR, comparavel && d < 0, cR ? notaR : 'Sem resultado do regime regular.') +
+      cartaoRegime('Simples Nacional', cS, comparavel && d > 0, notaS) + '</div>' + aviso +
+      '<p class="hint">O Imposto Seletivo é o valor informado nos itens, o mesmo nos dois regimes. A alíquota da ' +
+      'CBS ainda não foi fixada para ' + esc(anoOperacao() || 'a data') + ': o regime regular é uma simulação com ' +
+      'a alíquota informada.</p>';
+  }
+  function postJSON(url, corpo) {
+    return fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify(corpo)
+    }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (body) { return { ok: r.ok, body: body, status: r.status }; });
+    });
+  }
   function calcular(ev) {
     ev.preventDefault();
     var erro = $('erroGeral');
@@ -1419,11 +1763,22 @@
       erro.hidden = false;
       return;
     }
-    var regime = regimeDoDocumento();
+    var regime = regimeSimples();
     if (!regime.calcula) {
       erro.innerHTML = '<b>Sem cálculo para este enquadramento.</b> ' + esc(regime.motivo);
       erro.hidden = false;
       return;
+    }
+    var comp = comparando();
+    if (comp) {
+      var faltaRegular = faltasRegular();
+      if (faltaRegular.length) {
+        erro.innerHTML = '<b>Para comparar com o regime regular, informe:</b> ' + esc(faltaRegular.join(', ')) +
+          ' (bloco "Regime regular").';
+        erro.hidden = false;
+        $('blocoRegular').open = true;
+        return;
+      }
     }
     var semAliq = aliquotasEmpresaFaltando();
     if (semAliq.length) {
@@ -1445,16 +1800,17 @@
     var req = nfse ? montarRequisicaoNfse() : regime.somenteReceita ? montarRequisicaoSomenteReceita()
       : montarRequisicao();
 
+    var reqRegular = comp ? montarRequisicaoRegular() : null;
+
     var btn = $('calcular');
     btn.disabled = true; btn.textContent = 'Calculando...';
-    fetch(API + 'observabilidade/simples-nacional' + (naoAssistido ? '/nao-assistido' : ''), {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify(req)
-    }).then(function (r) {
-      return r.json().catch(function () { return {}; }).then(function (body) { return { ok: r.ok, body: body, status: r.status }; });
-    }).then(function (r) {
-      if (r.ok) { mostrarResultado(r.body); return; }
+    var pSimples = postJSON(API + 'observabilidade/simples-nacional' + (naoAssistido ? '/nao-assistido' : ''), req);
+    var pRegular = comp
+      ? postJSON(API + 'regime-regular/calculo', reqRegular).catch(function () { return { ok: false, status: 0, body: {} }; })
+      : Promise.resolve(null);
+    Promise.all([pSimples, pRegular]).then(function (rs) {
+      var r = rs[0];
+      if (r.ok) { mostrarResultado(r.body, rs[1]); return; }
       $('resultado').hidden = true;
       erro.innerHTML = '<b>' + esc(r.body.title || ('Erro ' + r.status)) + '</b>' + listaErros(r.body.errors);
       erro.hidden = false;
@@ -1741,16 +2097,26 @@
     $('data').value = new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
     $('data').dispatchEvent(new Event('change'));
   });
-  $('data').addEventListener('change', function () { carregarAtividades(); carregarClassTribs(); });
+  $('data').addEventListener('change', function () {
+    carregarAtividades();
+    carregarClassTribs();
+    if (comparando()) { preencherIbsTransicao(); atualizarResumoRegular(); }
+  });
   $('tpDoc').addEventListener('change', function () {
     ajustarDocumento();
     carregarAtividades();
     carregarClassTribs();
   });
-  ['enquadramento', 'sublimite', 'optouRegular', 'regApTribSN'].forEach(function (id) {
+  ['enquadramento', 'sublimite', 'optouRegular', 'regApTribSN', 'comparar'].forEach(function (id) {
     $(id).addEventListener('change', atualizarRegime);
   });
   $('addItem').addEventListener('click', adicionarItem);
+  // Regime regular (comparação).
+  $('uf').addEventListener('change', carregarMunicipios);
+  $('municipio').addEventListener('change', atualizarResumoRegular);
+  ['aliqCbs', 'aliqIbsUf', 'aliqIbsMun'].forEach(function (id) {
+    $(id).addEventListener('input', function () { delete this.dataset.auto; atualizarResumoRegular(); });
+  });
   $('form').addEventListener('submit', calcular);
   // Bloco de Anexos.
   montarTabelaAnexos();
