@@ -37,7 +37,8 @@ public record OperacaoSimplesInput(
 
         @Schema(name = "tpDoc", description = "Tipo de documento fiscal eletrônico da operação (NT 2026.005). "
                 + "Os tipos suportados pelo cálculo são parametrizados em banco, pela vigência da data do fato "
-                + "gerador (na carga atual: 55 - NF-e e 65 - NFC-e)", example = "55")
+                + "gerador (na carga atual: 55 - NF-e, 65 - NFC-e, 57 - CT-e, 67 - CT-e OS, 63 - BP-e, "
+                + "93 - BP-e TM e 62 - NFCom; a NFS-e, 91, vai pelo cálculo não assistido)", example = "55")
         String tpDoc,
 
         @SuppressWarnings("java:S116") // Nomenclatura oficial VERBATIM do leiaute DF-e/NT 2026.005.

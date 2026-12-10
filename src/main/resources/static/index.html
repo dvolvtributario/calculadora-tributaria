@@ -303,6 +303,11 @@
             <option value="">Selecione...</option>
             <option value="55">55 - NF-e</option>
             <option value="65">65 - NFC-e</option>
+            <option value="57">57 - CT-e</option>
+            <option value="67">67 - CT-e OS</option>
+            <option value="63">63 - BP-e</option>
+            <option value="93">93 - BP-e TM</option>
+            <option value="62">62 - NFCom</option>
             <option value="91">91 - NFS-e</option>
           </select>
         </div>
@@ -800,10 +805,13 @@
   // Só os subitens 7.02 e 7.05 (atividades 12 e 13) admitem benefício municipal do ISS (regra E0536).
   var ATIVIDADES_BENEFICIO_MUNICIPAL = ['12', '13'];
   function ehNfse() { return $('tpDoc').value === '91'; }
+  // Documentos com detalhamento da base ("Detalhar base de cálculo"): NF-e, NFC-e e NFS-e. CT-e, CT-e OS,
+  // BP-e, BP-e TM e NFCom têm outros campos de valor: neles a base é digitada direto.
+  function temDetalhamento() { return ['55', '65', '91'].indexOf($('tpDoc').value) >= 0; }
 
   // ---------- enquadramento do emitente ----------
   // A tela pergunta o enquadramento em linguagem simples e monta os campos do documento:
-  // CRT + tpRegimeIBSCBS (NF-e, NFC-e) ou opSimpNac + regApIBSCBSSN (NFS-e), conforme a
+  // CRT + tpRegimeIBSCBS (NF-e, NFC-e, CT-e, CT-e OS, BP-e, BP-e TM, NFCom) ou opSimpNac + regApIBSCBSSN (NFS-e), conforme a
   // tabela ENQUADRAMENTO_REGIME_SIMPLES_NACIONAL (V0071) e as regras C21a-10/20/30 da NT 2026.005.
   var DESC_ENQUADRAMENTO = {
     sn: 'Microempresa ou empresa de pequeno porte optante.',
@@ -887,7 +895,7 @@
       $(id).closest('label').classList.toggle('desativado', travar);
     });
     $('hintOptante').textContent = travar
-      ? 'Na NF-e e na NFC-e a opção pendente é só CRT 3 + tpRegimeIBSCBS 2: não há como informar sublimite ' +
+      ? 'Nos documentos com CRT (NF-e, NFC-e, CT-e, BP-e, NFCom) a opção pendente é só CRT 3 + tpRegimeIBSCBS 2: não há como informar sublimite ' +
         'nem a opção pelo regime regular.'
       : $('optouRegular').checked
         ? 'Opção da LC 214/2025: a empresa continua no Simples para os demais tributos; o cálculo informa só a ' +
@@ -1048,7 +1056,7 @@
     return req;
   }
 
-  // Mostra os campos do documento escolhido: NFS-e (ISS, NBS, 1 item) ou NF-e/NFC-e (IS).
+  // Mostra os campos do documento escolhido: NFS-e (ISS, NBS, 1 item) ou documentos com CRT (IS).
   function ajustarDocumento() {
     var nfse = ehNfse();
     document.querySelectorAll('.soNfse').forEach(function (c) { c.hidden = !nfse; });
@@ -1128,7 +1136,10 @@
     var campo = inp.closest('.campoClassTrib');
     var c = classTribs[inp.value.trim()];
     campo.querySelector('.descClassTrib').textContent =
-      c ? c.descricao + (c.tpRBSNDescricao ? ' — ' + c.tpRBSNDescricao : '') : '';
+      c ? c.descricao + (c.tpRBSNDescricao ? ' — ' + c.tpRBSNDescricao : '')
+        // O BP-e TM só admite cClassTrib de transporte coletivo de passageiros (sem o 000001, VSN-022).
+        : $('tpDoc').value === '93' ? 'O BP-e TM aceita só cClassTrib de transporte público coletivo de ' +
+          'passageiros (200021, 400001 e 410999).' : '';
     // Mesma regra do cálculo: NCM e EXCECAO_NCM exigem o NCM do produto neste documento.
     campo.querySelector('.campoNcm').hidden = !(c && (c.nomenclatura === 'NCM' || c.nomenclatura === 'EXCECAO_NCM'));
     // Na NFS-e, NBS e EXCECAO_NBS exigem a NBS; MISTO exige NCM ou NBS (aqui, a NBS do serviço).
@@ -1291,11 +1302,14 @@
   // Reflete no item o detalhamento confirmado: base (e IS) derivados e travados, com a conta à vista.
   function aplicarDetalhe(el) {
     var d = el._base;
-    if (d && d.fam !== familiaDoc()) d = el._base = null;  // o documento mudou: os campos são outros
+    var detalha = temDetalhamento();
+    // O documento mudou: os campos são outros (ou o novo documento não tem detalhamento).
+    if (d && (!detalha || d.fam !== familiaDoc())) d = el._base = null;
     var base = el.querySelector('.baseCalculo'), is = el.querySelector('.valorIS');
     var info = el.querySelector('.baseComposicao');
     base.readOnly = !!d;
     is.readOnly = !!d;
+    el.querySelector('.detalhar').hidden = !detalha;
     el.querySelector('.detalhar').textContent = d ? 'Ver ou alterar o detalhamento' : 'Detalhar base de cálculo';
     if (!d) { info.hidden = true; return; }
     var t = somarBases(d.fam, d.v);
@@ -1419,7 +1433,7 @@
     });
     return req;
   }
-  // NF-e/NFC-e de quem optou pelo regime regular do IBS e da CBS (CRT 1 ou 2 + tpRegimeIBSCBS 1): o endpoint
+  // Documentos com CRT de quem optou pelo regime regular do IBS e da CBS (CRT 1 ou 2 + tpRegimeIBSCBS 1): o endpoint
   // clássico recusa (VSN-019); o não assistido devolve só a receita bruta, sem alíquotas nem tributos.
   function montarRequisicaoSomenteReceita() {
     var req = montarRequisicao();
