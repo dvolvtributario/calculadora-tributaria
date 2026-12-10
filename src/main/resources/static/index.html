@@ -279,6 +279,9 @@
   .regime-card dt { color: var(--tinta-600); }
   .regime-card dd { margin: 0; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
   .regime-card .hint { margin-top: 12px; }
+  .regime-card dt.sep, .regime-card dd.sep { border-top: 1px solid var(--divisor); padding-top: 6px; margin-top: 4px; }
+  .regime-card dd.nota { grid-column: 1 / -1; margin-top: -4px; text-align: left; font-weight: 400; font-size: 12px;
+    color: var(--tinta-600); }
   .etiqueta-menor { display: inline-block; margin-left: 8px; padding: 0 8px; border-radius: var(--raio-botao);
                     background: var(--verde-700); color: #fff; font: 600 12px/20px var(--fonte); vertical-align: 1px; }
   h3.titulo-res { margin: 32px 0 12px; font: 800 16px/1.2 var(--fonte); color: var(--tinta-900); }
@@ -483,7 +486,7 @@
       </table>
     </div>
     <div id="blocoResRegular" hidden>
-      <h3 class="titulo-res">Regime regular</h3>
+      <h3 class="titulo-res" id="tituloRegular">Regime regular</h3>
       <div class="msg err" id="erroRegular" hidden></div>
       <div class="table-wrap" id="tabelaRegular">
         <table>
@@ -1905,13 +1908,32 @@
       return '<dt>' + x[0] + '</dt><dd>' + esc(x[1]) + '</dd>';
     }).join('') + '</dl></details>';
   }
+  // c: { total, cbs, ibs, is, base?, isNaBase?, rbsn? } em centavos. A base do IBS/CBS só aparece quando inclui o
+  // IS (aí difere da receita); a receita bruta informada ao Simples fecha o cartão, como no simulador oficial.
   function cartaoRegime(nome, c, menor, nota) {
+    var linhas = '';
+    if (c) {
+      linhas = '<dt>CBS</dt><dd>' + moeda(c.cbs / 100) + '</dd><dt>IBS</dt><dd>' + moeda(c.ibs / 100) + '</dd>' +
+        '<dt>Imposto Seletivo</dt><dd>' + moeda(c.is / 100) + '</dd>';
+      if (c.isNaBase) {
+        linhas += '<dt class="sep">Base IBS/CBS</dt><dd class="sep">' + moeda(c.base / 100) + '</dd>' +
+          '<dd class="nota">inclui o IS de ' + moeda(c.isNaBase / 100) + '</dd>';
+      }
+      if (c.rbsn != null) {
+        linhas += '<dt class="sep">Receita bruta informada ao Simples</dt><dd class="sep">' + moeda(c.rbsn / 100) + '</dd>';
+      }
+    }
     return '<div class="regime-card' + (menor ? ' menor' : '') + '"><h3>' + esc(nome) +
       (menor ? '<span class="etiqueta-menor">Menor carga</span>' : '') + '</h3>' +
       '<span class="valor">' + (c ? moeda(c.total / 100) : '—') + '</span>' +
-      (c ? '<dl><dt>CBS</dt><dd>' + moeda(c.cbs / 100) + '</dd><dt>IBS</dt><dd>' + moeda(c.ibs / 100) + '</dd>' +
-        '<dt>Imposto Seletivo</dt><dd>' + moeda(c.is / 100) + '</dd></dl>' : '') +
+      (c ? '<dl>' + linhas + '</dl>' : '') +
       (nota ? '<p class="hint">' + nota + '</p>' : '') + '</div>';
+  }
+  // Lado regular da comparação: para o optante do Simples, é ele mesmo optando pelo regime regular do IBS/CBS (segue
+  // no Simples e informa a receita bruta a ele); para o emitente do regime regular, o regime regular puro.
+  function nomeLadoRegular() {
+    return $('enquadramento').value === 'sn' ? 'Simples Nacional, optante pelo regime regular do IBS/CBS'
+      : 'Regime regular';
   }
   // Valores em centavos, para a soma e a diferença não acumularem erro.
   function mostrarComparacao(simples, regular) {
@@ -1929,10 +1951,11 @@
     var divergeIS = [];
     var t = simples.total || {};
     var cS = { cbs: centavosDe(t.vCBSSNtot), ibs: centavosDe(t.vIBSSNtot), is: centavosDe(t.totalIs),
-               total: centavosDe(t.totalTributos) };
+               total: centavosDe(t.totalTributos), rbsn: t.vRBSNtot != null ? centavosDe(t.vRBSNtot) : null };
     var incompletoS = (simples.objetos || []).some(function (o) { return o.estadoItem !== 'CALCULADO'; });
     var cR = null, incompletoR = true;
 
+    $('tituloRegular').textContent = nomeLadoRegular();
     $('erroRegular').hidden = true;
     $('tabelaRegular').hidden = !regular.ok;
     if (!regular.ok) {
@@ -1948,7 +1971,7 @@
       var mono = tot.gMono || {};
       var cbs = centavosDe((tot.gCBS || {}).vCBS) + centavosDe(mono.vCBSMono);
       var ibs = centavosDe((tot.gIBS || {}).vIBS) + centavosDe(mono.vIBSMono);
-      var isTotal = 0;
+      var isTotal = 0, baseTotal = 0, isNaBase = 0;
       var html = '';
       objetos.forEach(function (o) {
         var ibscbs = (o.tribCalc || {}).IBSCBS || {};
@@ -1961,6 +1984,8 @@
         var isObj = (o.tribCalc || {}).IS;
         var isI = isObj ? centavosDe(isObj.vIS) : (isItem[o.nObj] || 0);
         if (calc) isTotal += isI;
+        baseTotal += centavosDe(g.vBC);
+        if (!nfse && isNoRegular()) isNaBase += isI;  // na NF-e/NFC-e o IS integra a base do IBS e da CBS
         if (isObj && calculado[o.nObj] && isI !== isTela[o.nObj]) divergeIS.push(o.nObj);
         var totalItem = calc ? centavosDe(cb.vCBS) + centavosDe(g.vIBS) + isI : null;
         html += '<tr><td>' + esc(o.nObj) + '</td><td><span class="badge ' + s[1] + '">' + esc(s[0]) + '</span>' +
@@ -1982,7 +2007,8 @@
         }
       });
       $('linhasRegular').innerHTML = html;
-      cR = { cbs: cbs, ibs: ibs, is: isTotal, total: cbs + ibs + isTotal };
+      cR = { cbs: cbs, ibs: ibs, is: isTotal, total: cbs + ibs + isTotal, base: baseTotal, isNaBase: isNaBase,
+             rbsn: $('enquadramento').value === 'sn' ? cS.rbsn : null };
     }
 
     var a = aliquotasRegular();
@@ -2000,7 +2026,7 @@
           ' a menos de tributos (' + fmtPct.format(Math.abs(d) / Math.max(cR.total, cS.total) * 100) + '% a menos).') +
         '</p>';
     $('comparacao').innerHTML = '<div class="comparacao">' +
-      cartaoRegime('Regime regular', cR, comparavel && d < 0, cR ? notaR : 'Sem resultado do regime regular.') +
+      cartaoRegime(nomeLadoRegular(), cR, comparavel && d < 0, cR ? notaR : 'Sem resultado do regime regular.') +
       cartaoRegime('Simples Nacional', cS, comparavel && d > 0, notaS) + '</div>' + aviso +
       (divergeIS.length ? '<p class="msg warn">O Imposto Seletivo calculado pela API do regime regular difere do ' +
         'calculado na tela no' + (divergeIS.length > 1 ? 's itens ' : ' item ') + esc(divergeIS.join(', ')) +
