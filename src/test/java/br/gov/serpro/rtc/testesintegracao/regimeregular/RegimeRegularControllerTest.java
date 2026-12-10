@@ -50,4 +50,19 @@ class RegimeRegularControllerTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.title").value("Sigla da UF inválida"));
     }
+
+    @Test
+    void deveResponder503NaConsultaDeNcmQuandoARegimeRegularNaoResponde() throws Exception {
+        mockMvc.perform(get(ENDPOINT + "/ncm").param("ncm", "22030000").param("data", "2027-01-01"))
+                .andExpect(status().isServiceUnavailable());
+    }
+
+    @Test
+    void deveRecusarNcmOuDataInvalidosSemRepassar() throws Exception {
+        mockMvc.perform(get(ENDPOINT + "/ncm").param("ncm", "2203&x=1").param("data", "2027-01-01"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.title").value("Parâmetros inválidos"));
+        mockMvc.perform(get(ENDPOINT + "/ncm").param("ncm", "22030000").param("data", "01/01/2027"))
+                .andExpect(status().isBadRequest());
+    }
 }

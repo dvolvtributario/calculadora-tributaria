@@ -46,6 +46,8 @@ import lombok.extern.slf4j.Slf4j;
 public class RegimeRegularController {
 
     private static final Pattern SIGLA_UF = Pattern.compile("[A-Z]{2}");
+    private static final Pattern NCM = Pattern.compile("\\d{8}");
+    private static final Pattern DATA = Pattern.compile("\\d{4}-\\d{2}-\\d{2}");
 
     private final RestTemplate restTemplate;
     private final String urlBase;
@@ -81,6 +83,22 @@ public class RegimeRegularController {
             return ResponseEntity.badRequest().body(problema);
         }
         URI destino = uri("/calculadora/dados-abertos/ufs/municipios").queryParam("siglaUf", siglaUf).build().toUri();
+        return encaminhar(HttpMethod.GET, destino, null);
+    }
+
+    @Operation(summary = "Consultar uma NCM, com a incidência do Imposto Seletivo (repasse para GET /calculadora/dados-abertos/ncm)")
+    @GetMapping(value = "ncm", produces = APPLICATION_JSON_VALUE)
+    public ResponseEntity<?> consultarNcm(
+            @Parameter(description = "NCM com 8 dígitos", example = "22030000") @RequestParam String ncm,
+            @Parameter(description = "Data do fato gerador (AAAA-MM-DD)", example = "2027-01-01") @RequestParam String data) {
+        if (!NCM.matcher(ncm).matches() || !DATA.matcher(data).matches()) {
+            ProblemDetail problema = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST,
+                    "ncm deve ter 8 dígitos e data deve estar no formato AAAA-MM-DD.");
+            problema.setTitle("Parâmetros inválidos");
+            return ResponseEntity.badRequest().body(problema);
+        }
+        URI destino = uri("/calculadora/dados-abertos/ncm").queryParam("ncm", ncm).queryParam("data", data)
+                .build().toUri();
         return encaminhar(HttpMethod.GET, destino, null);
     }
 

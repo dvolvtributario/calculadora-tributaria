@@ -162,6 +162,16 @@
   .dlg-totais { margin-top: 16px; }
   .dlg-acoes { display: flex; justify-content: flex-end; gap: 12px; padding: 16px 24px; background: var(--canvas-tint); }
 
+  /* Cálculo do Imposto Seletivo no item. */
+  .campoIS { margin-top: 14px; padding: 16px; border-radius: var(--raio-cartao); background: var(--canvas); border: 1px solid var(--divisor); }
+  .campoIS-topo { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin-bottom: 12px; }
+  .campoIS-topo strong { font: 800 14px/1.4 var(--fonte); color: var(--verde-800); }
+  .campoIS-topo .hint { margin: 0; }
+  .item .campoIS .grid { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
+  .campoIS input.invalido { border-color: var(--err); outline-color: var(--err); }
+  .contaIS { margin-top: 10px; font-size: 13px; color: var(--verde-800); }
+  .contaIS.erro { color: var(--err); }
+  .avisoNcmIS { color: var(--warn); }
   .campoIss { margin-top: 14px; display: grid; gap: 16px; grid-template-columns: repeat(3, 1fr); }
   @media (max-width: 900px) { .campoIss { grid-template-columns: 1fr; } }
   .campoNbs { margin-top: 12px; }
@@ -562,6 +572,7 @@
           <label>NCM do produto <span class="obrig">(obrigatório para este cClassTrib)</span></label>
           <input class="ncm" inputmode="numeric" maxlength="10" placeholder="8 dígitos, ex.: 10062010">
           <div class="hint">Este cClassTrib só vale para os produtos listados no anexo da LC 214/2025.</div>
+          <div class="hint avisoNcmIS" hidden></div>
         </div>
         <div class="campoNbs" hidden>
           <label>NBS do serviço <span class="obrig">(obrigatório para este cClassTrib)</span></label>
@@ -578,9 +589,44 @@
       <div class="soNfe">
         <label title="Imposto Seletivo">Imp. Seletivo (R$)</label>
         <input class="valorIS" inputmode="decimal" placeholder="0,00">
+        <button type="button" class="detalhar alternarIS">Calcular o IS</button>
       </div>
     </div>
     <div class="baseComposicao" hidden></div>
+    <div class="campoIS" hidden>
+      <div class="campoIS-topo">
+        <strong>Cálculo do Imposto Seletivo</strong>
+        <span class="hint">As alíquotas do IS ainda não foram fixadas em lei: informe as que quer simular.</span>
+      </div>
+      <div class="grid">
+        <div>
+          <label>Classificação do IS (cClassTribIS)</label>
+          <select class="cClassTribIS"></select>
+        </div>
+        <div>
+          <label>Base do IS (R$)</label>
+          <input class="baseIS" inputmode="decimal" placeholder="0,00">
+          <div class="hint hintBaseIS"></div>
+        </div>
+        <div>
+          <label>Alíquota ad valorem (%)</label>
+          <input class="pIS" inputmode="decimal" placeholder="ex.: 10,00">
+        </div>
+        <div>
+          <label>Alíquota ad rem (R$ por unidade)</label>
+          <input class="adRemIS" inputmode="decimal" placeholder="0,0000">
+        </div>
+        <div>
+          <label>Quantidade</label>
+          <input class="qTribIS" inputmode="decimal" placeholder="só com ad rem">
+        </div>
+        <div>
+          <label>Unidade</label>
+          <input class="uTribIS" maxlength="6" placeholder="ex.: LT, VN, KG">
+        </div>
+      </div>
+      <div class="contaIS"></div>
+    </div>
     <div class="campoIss soNfse" hidden>
       <div>
         <label>Tributação do ISS</label>
@@ -1037,13 +1083,14 @@
   }
   // Base do regime regular: com a base detalhada, a base Regular da janela (na NFS-e, a mesma da RBSN); sem
   // ela, a base digitada mais o IS informado, que integra a base do IBS e da CBS (como no simulador oficial).
+  // Fora da NF-e e da NFC-e o regime regular não admite o IS: a base vai sem ele.
   function baseRegular(el) {
     if (el._base) {
       var t = somarBases(el._base.fam, el._base.v);
       return ((el._base.fam === 'nfse' ? t.RBSN : t.R) / 100).toFixed(2);
     }
     var b = Math.round(Number(paraDecimal(el.querySelector('.baseCalculo').value) || 0) * 100);
-    var is = ehNfse() ? 0 : Math.round(Number(paraDecimal(el.querySelector('.valorIS').value) || 0) * 100);
+    var is = ehNfse() || !isNoRegular() ? 0 : Math.round(Number(paraDecimal(el.querySelector('.valorIS').value) || 0) * 100);
     return ((b + is) / 100).toFixed(2);
   }
   function montarRequisicaoRegular() {
@@ -1072,9 +1119,29 @@
       var ncm = ncmDoItem(el), nbs = nbsDoItem(el);
       if (ncm) item.ncm = ncm;
       if (nbs) item.nbs = nbs;
+      grupoISRegular(el, item);
       req.itens.push(item);
     });
     return req;
+  }
+  // IS calculado na tela: o regime regular recebe o grupo do IS e as alíquotas informadas e calcula ele mesmo
+  // (sem o grupo, uma NCM sujeita ao IS dá REG-013). A base do item fica de fora: a API a deriva (base do IS + IS).
+  function grupoISRegular(el, item) {
+    if (!calculaIS(el) || ehNfse() || !isNoRegular()) return;
+    var r = lerIS(el);
+    var temAdRem = r.adRem !== null && r.adRem > 0n;
+    if (r.erros.length || (r.pIS === null && !temAdRem)) return;
+    var cl = el.querySelector('.cClassTribIS').value || '000001';
+    item.impostoSeletivo = { cst: cl.slice(0, 3), cClassTrib: cl, baseCalculo: Number(emDecimal(r.vBC, 2)) };
+    var aIS = {};
+    if (r.pIS !== null) aIS.adValorem = Number(emDecimal(r.pIS, 4));
+    if (temAdRem) {
+      aIS.adRem = Number(emDecimal(r.adRem, 4));
+      item.impostoSeletivo.quantidade = Number(emDecimal(r.q, 4));
+      item.impostoSeletivo.unidade = r.u;
+    }
+    item.aliquotasNominais.impostoSeletivo = aIS;
+    delete item.baseCalculo;
   }
 
   // Mostra os campos do documento escolhido: NFS-e (ISS, NBS, 1 item) ou documentos com CRT (IS).
@@ -1095,6 +1162,8 @@
       el.querySelector('.campoRetIss').hidden = el.querySelector('.tribISSQN').value !== '1';
       descreverClassTrib(el.querySelector('.cClassTrib'));
       aplicarDetalhe(el);
+      el.querySelector('.campoIS').hidden = nfse || !calculaIS(el);
+      recalcularIS(el);
     });
     renumerar();
     atualizarAnexos();
@@ -1166,6 +1235,8 @@
     // Na NFS-e, NBS e EXCECAO_NBS exigem a NBS; MISTO exige NCM ou NBS (aqui, a NBS do serviço).
     campo.querySelector('.campoNbs').hidden = !(ehNfse() && c &&
       ['NBS', 'EXCECAO_NBS', 'MISTO'].indexOf(c.nomenclatura) >= 0);
+    var item = inp.closest('.item');
+    if (item) consultarNcmIS(item);  // o campo NCM pode ter aparecido ou sumido
   }
 
   var classTribLista = [];
@@ -1268,6 +1339,10 @@
       el.querySelector('.campoRetIss').hidden = this.value !== '1';
     });
     el.querySelector('.detalhar').addEventListener('click', function () { abrirDetalhe(el); });
+    el.querySelector('.alternarIS').addEventListener('click', function () { ligarIS(el, !calculaIS(el)); });
+    el.querySelector('.campoIS').addEventListener('input', function () { recalcularIS(el); });
+    el.querySelector('.baseCalculo').addEventListener('input', function () { recalcularIS(el); });
+    el.querySelector('.ncm').addEventListener('input', function () { consultarNcmIS(el); });
     itensEl.appendChild(el);
     ajustarDocumento();
   }
@@ -1329,7 +1404,7 @@
     var base = el.querySelector('.baseCalculo'), is = el.querySelector('.valorIS');
     var info = el.querySelector('.baseComposicao');
     base.readOnly = !!d;
-    is.readOnly = !!d;
+    is.readOnly = !!d || calculaIS(el);  // com o cálculo do IS ligado, o valor vem do bloco do IS
     el.querySelector('.detalhar').hidden = !detalha;
     el.querySelector('.detalhar').textContent = d ? 'Ver ou alterar o detalhamento' : 'Detalhar base de cálculo';
     if (!d) { info.hidden = true; return; }
@@ -1341,6 +1416,141 @@
         ? ' · base regular ' + valorBr(t.R) + ' e base do IS ' + valorBr(t.IS) + ' (informativas)' : '');
     info.hidden = false;
   }
+  // ---- Imposto Seletivo calculado no item. Mesma conta da API do regime regular (CalculoImpostoSeletivoService):
+  // vIS = vBCIS × pIS + qTrib × adRem, com a base em 2 casas, alíquotas e quantidade em até 4 casas e um único
+  // arredondamento a 2 casas, meio para o par (HALF_EVEN). As alíquotas do IS ainda não estão em lei: o
+  // usuário informa as que quer simular, como no simulador oficial.
+  var CLASSIF_IS = [
+    ['000001', 'Primeiro fornecimento a qualquer título de bem'],
+    ['000002', 'Arrematação em leilão público'],
+    ['000003', 'Transferência não onerosa de bem produzido'],
+    ['000004', 'Incorporação do bem ao ativo imobilizado pelo fabricante'],
+    ['000005', 'Consumo do bem pelo fabricante'],
+    ['000006', 'Venda direta pelo fabricante ao consumidor final'],
+    ['000007', 'Venda de produto enviado a terceiro para industrialização'],
+    ['000008', 'Venda de mercadoria remetida para venda fora do estabelecimento'],
+    ['000009', 'Importação de bens e serviços'],
+    ['000010', 'Primeiro fornecimento de bem mineral'],
+    ['300001', 'Devolução de bens com documento emitido pelo adquirente'],
+    ['300002', 'Devolução de bens com documento emitido pelo fornecedor']
+  ];
+  // Documentos em que o regime regular admite o IS (whitelist da API: NF-e e NFC-e).
+  function isNoRegular() { return ['55', '65'].indexOf($('tpDoc').value) >= 0; }
+  // Texto decimal -> BigInt na escala 10^-casas; null se vazio; undefined se inválido.
+  function escala(txt, casas) {
+    var s = paraDecimal(txt);
+    if (!s) return null;
+    if (!new RegExp('^\\d{1,13}(\\.\\d{1,' + casas + '})?$').test(s)) return undefined;
+    var p = s.split('.');
+    return BigInt(p[0] + ((p[1] || '') + '0000').slice(0, casas));
+  }
+  function emDecimal(b, casas) {  // BigInt na escala 10^-casas -> '10.5' (sem zeros à direita)
+    var s = b.toString().padStart(casas + 1, '0');
+    var r = (s.slice(0, -casas) + '.' + s.slice(-casas)).replace(/\.?0+$/, '');
+    return r || '0';
+  }
+  function divHalfEven(n, d) {
+    var q = n / d, r = n % d;
+    if (r * 2n > d || (r * 2n === d && q % 2n === 1n)) q += 1n;
+    return q;
+  }
+  function calculaIS(el) { return !!el._calcIS; }
+  // Base do IS sugerida: a do detalhamento (NF-e/NFC-e) ou a base do item, que já é sem o IS.
+  function baseISPadrao(el) {
+    if (el._base && el._base.fam === 'nfe') return BigInt(somarBases('nfe', el._base.v).IS);
+    var b = escala(el.querySelector('.baseCalculo').value, 2);
+    return typeof b === 'bigint' ? b : 0n;
+  }
+  // Lê o bloco: { vBC, pIS, adRem, q, u, vIS (centavos), erros }.
+  function lerIS(el) {
+    var erros = [];
+    var campo = function (cls, casas, nome) {
+      var inp = el.querySelector('.' + cls), v = escala(inp.value, casas);
+      inp.classList.toggle('invalido', v === undefined);
+      if (v === undefined) erros.push(nome + ': use números com até ' + casas + ' casas decimais.');
+      return v === undefined ? null : v;
+    };
+    var vBCInf = campo('baseIS', 2, 'Base do IS');
+    var pIS = campo('pIS', 4, 'Alíquota ad valorem');
+    var adRem = campo('adRemIS', 4, 'Alíquota ad rem');
+    var q = campo('qTribIS', 4, 'Quantidade');
+    var u = el.querySelector('.uTribIS').value.trim().toUpperCase();
+    if (pIS !== null && pIS > 1000000n) erros.push('Alíquota ad valorem: no máximo 100%.');
+    if (adRem !== null && adRem > 0n && !(q > 0n)) erros.push('Com alíquota ad rem, informe a quantidade.');
+    if (adRem !== null && adRem > 0n && !u) erros.push('Com alíquota ad rem, informe a unidade.');
+    var vBC = vBCInf !== null ? vBCInf : baseISPadrao(el);
+    // centavos × 10^6: vBC (centavos) × pIS (10^-4 %) / 100 % = centavos × 10^6; q (10^-4) × adRem (10^-4 R$) = centavos × 10^6.
+    var soma = vBC * (pIS || 0n) + (q || 0n) * (adRem || 0n);
+    return { vBC: vBC, vBCInformada: vBCInf !== null, pIS: pIS, adRem: adRem, q: q, u: u, erros: erros,
+             vIS: Number(divHalfEven(soma, 1000000n)) };
+  }
+  // Recalcula o IS do item: valor travado no campo, conta à vista e, com base detalhada, o vIS da janela.
+  function recalcularIS(el) {
+    if (!calculaIS(el) || ehNfse()) return;
+    var r = lerIS(el);
+    var conta = el.querySelector('.contaIS');
+    el.querySelector('.hintBaseIS').textContent = r.vBCInformada ? 'Informada.'
+      : 'Em branco: ' + (el._base && el._base.fam === 'nfe' ? 'a base do IS do detalhamento' : 'a base do item') +
+        ' (' + valorBr(Number(r.vBC)) + ').';
+    el.querySelector('.baseIS').placeholder = valorBr(Number(r.vBC));
+    var is = el.querySelector('.valorIS');
+    is.readOnly = true;
+    if (r.erros.length) {
+      conta.textContent = r.erros.join(' ');
+      conta.classList.add('erro');
+      is.value = '';
+      return;
+    }
+    conta.classList.remove('erro');
+    is.value = deCentavos(r.vIS);
+    var partes = [];
+    if (r.pIS !== null) partes.push(valorBr(Number(r.vBC)) + ' × ' + comVirgula(emDecimal(r.pIS, 4)) + '%');
+    if (r.adRem !== null && r.adRem > 0n) partes.push(comVirgula(emDecimal(r.q || 0n, 4)) + ' ' + (r.u || '') + ' × R$ ' +
+      comVirgula(emDecimal(r.adRem, 4)));
+    conta.textContent = partes.length ? 'IS = ' + partes.join(' + ') + ' = R$ ' + valorBr(r.vIS)
+      : 'Informe a alíquota ad valorem e/ou a ad rem: sem elas o IS fica zerado.';
+    if (el._base && el._base.fam === 'nfe' && el._base.v.vIS !== r.vIS) {
+      el._base.v.vIS = r.vIS;
+      aplicarDetalhe(el);  // a base regular do detalhamento inclui o vIS
+    }
+  }
+  function ligarIS(el, ligar) {
+    el._calcIS = ligar;
+    el.querySelector('.campoIS').hidden = !ligar || ehNfse();
+    el.querySelector('.alternarIS').textContent = ligar ? 'Informar o valor do IS' : 'Calcular o IS';
+    var is = el.querySelector('.valorIS');
+    if (ligar) {
+      if (!el.querySelector('.cClassTribIS').options.length) {
+        el.querySelector('.cClassTribIS').innerHTML = CLASSIF_IS.map(function (c) {
+          return '<option value="' + c[0] + '">' + c[0] + ' - ' + esc(c[1]) + '</option>';
+        }).join('');
+      }
+      recalcularIS(el);
+    } else {
+      is.readOnly = !!el._base;
+    }
+  }
+  // NCM sujeito ao IS: consulta a base da Receita pela API do regime regular (se estiver ligada) e avisa.
+  function consultarNcmIS(el) {
+    var aviso = el.querySelector('.avisoNcmIS');
+    var ncm = ncmDoItem(el), data = $('data').value;
+    aviso.hidden = true;
+    if (ehNfse() || !/^\d{8}$/.test(ncm) || !data) return;
+    var pedido = el._ncmIS = ncm + '|' + data;
+    getJSON(API + 'regime-regular/ncm?ncm=' + ncm + '&data=' + encodeURIComponent(data)).then(function (n) {
+      if (el._ncmIS !== pedido || !n || !n.tributadoPeloImpostoSeletivo) return;
+      var tipos = [n.temAliquotaAdValorem ? 'ad valorem' : '', n.temAliquotaAdRem ? 'ad rem' : ''].filter(Boolean);
+      aviso.textContent = 'NCM sujeita ao Imposto Seletivo' + (tipos.length ? ' (alíquota ' + tipos.join(' e ') + ')' : '') +
+        (n.unidade ? ', unidade ' + n.unidade : '') + '. ' +
+        (n.aliquotaAdValorem != null || n.aliquotaAdRem != null ? ''
+          : 'As alíquotas ainda não foram fixadas em lei: informe-as no cálculo do IS.');
+      aviso.hidden = false;
+      var u = el.querySelector('.uTribIS');
+      if (n.unidade && !u.value) u.value = n.unidade;
+      if (!calculaIS(el)) ligarIS(el, true);
+    }).catch(function () { /* sem a API do regime regular, só não há aviso */ });
+  }
+
   var itemDetalhe = null;
   function abrirDetalhe(el) {
     var fam = familiaDoc();
@@ -1371,6 +1581,11 @@
         }).join('') + '</tr>';
     });
     $('dlgBaseLinhas').innerHTML = html;
+    var vIS = $('dlgBaseLinhas').querySelector('.vb[data-id="vIS"]');
+    if (vIS && calculaIS(el)) {
+      vIS.readOnly = true;
+      vIS.title = 'Calculado no bloco "Cálculo do Imposto Seletivo" do item';
+    }
     atualizarTotaisDetalhe();
     $('dlgBase').showModal();
     var primeiro = $('dlgBaseLinhas').querySelector('.vb');
@@ -1419,6 +1634,7 @@
       el.querySelector('.valorIS').value = '';
     }
     aplicarDetalhe(el);
+    recalcularIS(el);  // a base do IS sugerida vem do detalhamento
     $('dlgBase').close();
   });
 
@@ -1680,9 +1896,9 @@
   }
   // Alíquota que gerou o valor: com redução ou compra governamental a API manda a efetiva em gRed.
   function aliqEfetiva(g, campo) { return g.gRed && g.gRed.pAliqEfet != null ? g.gRed.pAliqEfet : g[campo]; }
-  function memoriaRegular(m) {
-    if (!m) return '';
-    var linhas = [['CBS', m.cbs], ['IBS estadual', m.ibsUF], ['IBS municipal', m.ibsMun]]
+  function memoriaRegular(m, memIS) {
+    m = m || {};
+    var linhas = [['CBS', m.cbs], ['IBS estadual', m.ibsUF], ['IBS municipal', m.ibsMun], ['Imposto Seletivo', memIS]]
       .filter(function (x) { return x[1]; });
     if (!linhas.length) return '';
     return '<details><summary>Ver memória de cálculo</summary><dl>' + linhas.map(function (x) {
@@ -1701,11 +1917,16 @@
   function mostrarComparacao(simples, regular) {
     var corpo = regular.body || {};
     var nfse = ehNfse();
-    var isItem = {}, isTotal = 0;
+    // IS do lado regular: o que a API calculou (grupo IS enviado) ou, sem o grupo, o valor do item; fora da
+    // NF-e e da NFC-e, nenhum (o regime regular não admite o IS nesses documentos).
+    var isItem = {}, isTela = {}, calculado = {}, temIS = false;
     itensEl.querySelectorAll('.item').forEach(function (el, i) {
-      isItem[i + 1] = nfse ? 0 : centavosDe(paraDecimal(el.querySelector('.valorIS').value));
-      isTotal += isItem[i + 1];
+      isTela[i + 1] = nfse ? 0 : centavosDe(paraDecimal(el.querySelector('.valorIS').value));
+      isItem[i + 1] = isNoRegular() ? isTela[i + 1] : 0;
+      calculado[i + 1] = !nfse && calculaIS(el);
+      if (isTela[i + 1]) temIS = true;
     });
+    var divergeIS = [];
     var t = simples.total || {};
     var cS = { cbs: centavosDe(t.vCBSSNtot), ibs: centavosDe(t.vIBSSNtot), is: centavosDe(t.totalIs),
                total: centavosDe(t.totalTributos) };
@@ -1727,7 +1948,7 @@
       var mono = tot.gMono || {};
       var cbs = centavosDe((tot.gCBS || {}).vCBS) + centavosDe(mono.vCBSMono);
       var ibs = centavosDe((tot.gIBS || {}).vIBS) + centavosDe(mono.vIBSMono);
-      cR = { cbs: cbs, ibs: ibs, is: isTotal, total: cbs + ibs + isTotal };
+      var isTotal = 0;
       var html = '';
       objetos.forEach(function (o) {
         var ibscbs = (o.tribCalc || {}).IBSCBS || {};
@@ -1737,7 +1958,10 @@
         var red = [cb, uf, mu].map(function (x) { return x.gRed ? num(x.gRed.pRedAliq) : 0; })
           .filter(function (x) { return x > 0; })[0];
         var calc = regularCalculado(o);
-        var isI = isItem[o.nObj] || 0;
+        var isObj = (o.tribCalc || {}).IS;
+        var isI = isObj ? centavosDe(isObj.vIS) : (isItem[o.nObj] || 0);
+        if (calc) isTotal += isI;
+        if (isObj && calculado[o.nObj] && isI !== isTela[o.nObj]) divergeIS.push(o.nObj);
         var totalItem = calc ? centavosDe(cb.vCBS) + centavosDe(g.vIBS) + isI : null;
         html += '<tr><td>' + esc(o.nObj) + '</td><td><span class="badge ' + s[1] + '">' + esc(s[0]) + '</span>' +
           (ibscbs.CST ? '<div class="hint">CST ' + esc(ibscbs.CST) + '</div>' : '') +
@@ -1747,11 +1971,18 @@
           '<td>' + perc(aliqEfetiva(uf, 'pIBSUF')) + '</td><td>' + perc(aliqEfetiva(mu, 'pIBSMun')) + '</td>' +
           '<td>' + moeda(g.vIBS) + '</td>' +
           '<td>' + (calc ? moeda(isI / 100) : '—') + '</td><td><b>' + (calc ? moeda(totalItem / 100) : '—') + '</b></td></tr>';
-        var mem = memoriaRegular(ibscbs.memoriaCalculo);
+        var mem = memoriaRegular(ibscbs.memoriaCalculo, isObj && isObj.memoriaCalculo);
         if (mem) html += '<tr class="memoria-item"><td colspan="10">' + mem + '</td></tr>';
-        if (o.erros && o.erros.length) html += '<tr class="erros-item"><td colspan="10">' + listaErros(o.erros) + '</td></tr>';
+        if (o.erros && o.erros.length) {
+          // REG-013/REG-035: NCM sujeita ao IS sem o grupo ou sem alíquota (modo "informar o valor").
+          var dicaIS = o.erros.some(function (e) { return e.code === 'REG-013' || e.code === 'REG-035'; })
+            ? '<p>Use "Calcular o IS" no item e informe as alíquotas: o regime regular precisa delas para ' +
+              'calcular o Imposto Seletivo desta NCM.</p>' : '';
+          html += '<tr class="erros-item"><td colspan="10">' + listaErros(o.erros) + dicaIS + '</td></tr>';
+        }
       });
       $('linhasRegular').innerHTML = html;
+      cR = { cbs: cbs, ibs: ibs, is: isTotal, total: cbs + ibs + isTotal };
     }
 
     var a = aliquotasRegular();
@@ -1771,9 +2002,22 @@
     $('comparacao').innerHTML = '<div class="comparacao">' +
       cartaoRegime('Regime regular', cR, comparavel && d < 0, cR ? notaR : 'Sem resultado do regime regular.') +
       cartaoRegime('Simples Nacional', cS, comparavel && d > 0, notaS) + '</div>' + aviso +
-      '<p class="hint">O Imposto Seletivo é o valor informado nos itens, o mesmo nos dois regimes. A alíquota da ' +
+      (divergeIS.length ? '<p class="msg warn">O Imposto Seletivo calculado pela API do regime regular difere do ' +
+        'calculado na tela no' + (divergeIS.length > 1 ? 's itens ' : ' item ') + esc(divergeIS.join(', ')) +
+        ': confira as alíquotas, a quantidade e a base do IS.</p>' : '') +
+      '<p class="hint">' + textoIS(temIS, calculado) + 'A alíquota da ' +
       'CBS ainda não foi fixada para ' + esc(anoOperacao() || 'a data') + ': o regime regular é uma simulação com ' +
       'a alíquota informada.</p>';
+  }
+  function textoIS(temIS, calculado) {
+    if (!temIS) return '';
+    if (!isNoRegular()) return 'No regime regular o Imposto Seletivo só se aplica à NF-e e à NFC-e: o lado regular ' +
+      'está sem ele, e o Simples traz o IS dos itens. ';
+    var algumCalc = Object.keys(calculado).some(function (k) { return calculado[k]; });
+    return algumCalc
+      ? 'O Imposto Seletivo foi calculado com as alíquotas informadas nos itens (ainda não fixadas em lei); no regime ' +
+        'regular, a própria API refaz a conta e soma o IS à base do IBS e da CBS. '
+      : 'O Imposto Seletivo é o valor informado nos itens, o mesmo nos dois regimes. ';
   }
   // Chamadas do último cálculo (bloco "Chamadas de API"): endereço, corpo enviado, status, tempo e resposta crua.
   var chamadas = [];
@@ -2203,6 +2447,7 @@
     $('data').dispatchEvent(new Event('change'));
   });
   $('data').addEventListener('change', function () {
+    itensEl.querySelectorAll('.item').forEach(consultarNcmIS);
     carregarAtividades();
     carregarClassTribs();
     if (comparando()) { preencherIbsTransicao(); atualizarResumoRegular(); }
