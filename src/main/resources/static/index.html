@@ -243,6 +243,20 @@
   .logo-rodape { display: block; height: 40px; width: auto; }
   footer a { color: #fff; text-decoration: none; }
   footer a:hover { text-decoration: underline; }
+  /* Chamadas de API: requisição e resposta de cada cálculo, em JSON. */
+  #blocoChamadas > summary { cursor: pointer; font: 800 20px/1.2 var(--fonte); color: var(--tinta-900); }
+  #blocoChamadas > summary .hint { display: inline; margin-left: 8px; font: 400 13px var(--fonte); }
+  .chamada { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--divisor); }
+  .chamada-topo { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+  .chamada-topo h3 { margin: 0; font: 800 16px/1.4 var(--fonte); color: var(--tinta-900); }
+  .chamada-topo code { font: 13px/1.4 Consolas, "Courier New", monospace; color: var(--tinta-600); word-break: break-all; }
+  .chamada-topo .hint { margin: 0; }
+  .chamada-topo button { margin-left: auto; }
+  .chamada-json { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); margin-top: 12px; }
+  .chamada-json h4 { margin: 0; font: 600 12px/20px var(--fonte); color: var(--tinta-600); }
+  .chamada-json pre { margin: 0; padding: 12px 14px; max-height: 420px; overflow: auto; background: var(--canvas-tint);
+                      border-radius: var(--raio-campo); font: 12px/1.5 Consolas, "Courier New", monospace;
+                      color: var(--tinta-900); white-space: pre-wrap; overflow-wrap: anywhere; }
   /* Comparar com outro regime: os dois resultados lado a lado. */
   .regular-topo { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
   .comparacao { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
@@ -473,6 +487,13 @@
         </table>
       </div>
     </div>
+  </section>
+
+  <section class="card" id="chamadasApi" hidden>
+    <details id="blocoChamadas">
+      <summary>Chamadas de API <span class="hint">requisição e resposta em JSON do último cálculo</span></summary>
+      <div id="listaChamadas"></div>
+    </details>
   </section>
 </main>
 
@@ -1754,20 +1775,88 @@
       'CBS ainda não foi fixada para ' + esc(anoOperacao() || 'a data') + ': o regime regular é uma simulação com ' +
       'a alíquota informada.</p>';
   }
-  function postJSON(url, corpo) {
+  // Chamadas do último cálculo (bloco "Chamadas de API"): endereço, corpo enviado, status, tempo e resposta crua.
+  var chamadas = [];
+  function postJSON(url, corpo, rotulo) {
+    var ch = { rotulo: rotulo || '', url: new URL(url, location.href).href, requisicao: corpo, status: null, ms: 0, resposta: '' };
+    chamadas.push(ch);
+    var t0 = performance.now();
     return fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
       body: JSON.stringify(corpo)
     }).then(function (r) {
-      return r.json().catch(function () { return {}; }).then(function (body) { return { ok: r.ok, body: body, status: r.status }; });
+      return r.text().then(function (texto) {
+        ch.status = r.status;
+        ch.ms = Math.round(performance.now() - t0);
+        ch.resposta = texto;
+        var body;
+        try { body = JSON.parse(texto); } catch (e) { body = {}; }
+        return { ok: r.ok, body: body || {}, status: r.status };
+      });
+    }, function (e) {
+      ch.status = 0;
+      ch.ms = Math.round(performance.now() - t0);
+      ch.resposta = 'Sem resposta do servidor (' + (e && e.message || 'falha de rede') + ').';
+      throw e;
     });
   }
+  function jsonBonito(texto) {
+    try { return JSON.stringify(JSON.parse(texto), null, 2); } catch (e) { return texto; }
+  }
+  function textoCurl(ch) {
+    var aspas = function (s) { return "'" + String(s).replace(/'/g, "'\\''") + "'"; };
+    return 'curl -X POST ' + aspas(ch.url) + " -H 'Content-Type: application/json' -d " +
+      aspas(JSON.stringify(ch.requisicao));
+  }
+  function mostrarChamadas() {
+    $('chamadasApi').hidden = !chamadas.length;
+    $('listaChamadas').innerHTML = chamadas.map(function (ch, i) {
+      var classe = ch.status >= 200 && ch.status < 300 ? 'b-ok' : 'b-err';
+      return '<div class="chamada"><div class="chamada-topo">' +
+        '<h3>' + esc(ch.rotulo) + '</h3><code>POST ' + esc(new URL(ch.url).pathname) + '</code>' +
+        '<span class="badge ' + classe + '">' + (ch.status ? 'HTTP ' + ch.status : 'sem resposta') + '</span>' +
+        '<span class="hint">' + ch.ms + ' ms</span>' +
+        '<button type="button" class="mini" data-i="' + i + '" data-copiar="curl" ' +
+        'title="Comando curl (bash, Git Bash ou curl.exe) que repete esta chamada">Copiar como curl</button></div>' +
+        '<div class="chamada-json">' +
+        '<div><div class="label-acao"><h4>Requisição</h4><button type="button" class="mini" data-i="' + i +
+        '" data-copiar="req">Copiar</button></div><pre>' + esc(JSON.stringify(ch.requisicao, null, 2)) + '</pre></div>' +
+        '<div><div class="label-acao"><h4>Resposta</h4><button type="button" class="mini" data-i="' + i +
+        '" data-copiar="res">Copiar</button></div><pre>' + esc(jsonBonito(ch.resposta) || '(vazia)') + '</pre></div>' +
+        '</div></div>';
+    }).join('');
+  }
+  // Copiar: a área de transferência moderna só existe em contexto seguro (https ou localhost); fora dele,
+  // como no servidor acessado por IP, usa o método antigo.
+  function copiarTexto(texto) {
+    if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(texto);
+    var ta = document.createElement('textarea');
+    ta.value = texto;
+    ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    var ok = document.execCommand('copy');
+    ta.remove();
+    return ok ? Promise.resolve() : Promise.reject(new Error('cópia recusada'));
+  }
+  $('listaChamadas').addEventListener('click', function (ev) {
+    var b = ev.target.closest('button[data-copiar]');
+    if (!b) return;
+    var ch = chamadas[Number(b.dataset.i)], tipo = b.dataset.copiar;
+    var texto = tipo === 'curl' ? textoCurl(ch)
+      : tipo === 'req' ? JSON.stringify(ch.requisicao, null, 2) : jsonBonito(ch.resposta);
+    var original = b.textContent;
+    copiarTexto(texto).then(function () { b.textContent = 'Copiado'; }, function () { b.textContent = 'Não foi possível copiar'; })
+      .then(function () { setTimeout(function () { b.textContent = original; }, 1500); });
+  });
   function calcular(ev) {
     ev.preventDefault();
     var erro = $('erroGeral');
     erro.hidden = true;
     $('resultado').hidden = true;  // não deixar à mostra o resultado de dados anteriores
+    chamadas = [];
+    $('chamadasApi').hidden = true;
     var obrigatorios = [['data', 'Data do fato gerador'], ['tpDoc', 'Documento fiscal'],
                         ['enquadramento', 'Enquadramento do emitente']];
     var faltando = obrigatorios
@@ -1818,9 +1907,10 @@
 
     var btn = $('calcular');
     btn.disabled = true; btn.textContent = 'Calculando...';
-    var pSimples = postJSON(API + 'observabilidade/simples-nacional' + (naoAssistido ? '/nao-assistido' : ''), req);
+    var pSimples = postJSON(API + 'observabilidade/simples-nacional' + (naoAssistido ? '/nao-assistido' : ''), req,
+      'Simples Nacional');
     var pRegular = comp
-      ? postJSON(API + 'regime-regular/calculo', reqRegular).catch(function () { return { ok: false, status: 0, body: {} }; })
+      ? postJSON(API + 'regime-regular/calculo', reqRegular, 'Regime regular').catch(function () { return { ok: false, status: 0, body: {} }; })
       : Promise.resolve(null);
     Promise.all([pSimples, pRegular]).then(function (rs) {
       var r = rs[0];
@@ -1832,6 +1922,7 @@
       erro.innerHTML = '<b>Não foi possível falar com o servidor.</b> Verifique se a calculadora está em execução.';
       erro.hidden = false;
     }).then(function () {
+      mostrarChamadas();
       btn.disabled = false; btn.textContent = 'Calcular';
     });
   }
