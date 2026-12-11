@@ -182,8 +182,9 @@
   .item-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
   .item-head strong { font: 800 16px/1.2 var(--fonte); color: var(--verde-800); }
   .item .grid { grid-template-columns: 2fr 2fr 1fr 1fr; }
-  @media (max-width: 900px) { .item .grid { grid-template-columns: 1fr 1fr; } }
-  @media (max-width: 520px) { .item .grid { grid-template-columns: 1fr; } }
+  .item .grid.comRegular { grid-template-columns: 2fr 2fr 1fr 1fr 1fr; }
+  @media (max-width: 900px) { .item .grid, .item .grid.comRegular { grid-template-columns: 1fr 1fr; } }
+  @media (max-width: 520px) { .item .grid, .item .grid.comRegular { grid-template-columns: 1fr; } }
 
   /* Botões: uma cor de ação (verde Greentax), raio 4px, 10px 16px. O secundário é contorno em tinta. */
   button { font: 500 14px/1.2 var(--fonte); border-radius: var(--raio-botao); padding: 10px 16px; cursor: pointer;
@@ -584,10 +585,15 @@
         </div>
       </div>
       <div>
-        <label>Base de cálculo (R$)</label>
+        <label>Receita bruta do Simples (R$)</label>
         <input class="baseCalculo" inputmode="decimal" placeholder="0,00">
         <div class="hint hintBase">Sem o Imposto Seletivo</div>
         <button type="button" class="detalhar">Detalhar base de cálculo</button>
+      </div>
+      <div class="campoBaseRegular" hidden>
+        <label>Base do regime regular (R$)</label>
+        <input class="baseRegular" inputmode="decimal" placeholder="igual à receita">
+        <div class="hint hintBaseRegular"></div>
       </div>
       <div class="soNfe">
         <label title="Imposto Seletivo">Imp. Seletivo (R$)</label>
@@ -1001,6 +1007,7 @@
     $('calcular').title = semCalculo ? r.motivo : '';
     // Só a receita bruta: as alíquotas de IBS e CBS não entram no cálculo (o bloco some).
     atualizarAnexos();
+    itensEl.querySelectorAll('.item').forEach(ajustarCampoRegular);
   }
   function ehDocumento() { return !!$('tpDoc').value; }
 
@@ -1085,16 +1092,39 @@
     if (falta.length) $('blocoRegular').open = true;
   }
   // Base do regime regular: com a base detalhada, a base Regular da janela (na NFS-e, a mesma da RBSN); sem
-  // ela, a base digitada mais o IS informado, que integra a base do IBS e da CBS (como no simulador oficial).
+  // ela, a base regular digitada (em branco, a receita bruta) mais o IS informado, que integra a base do IBS e da CBS (como no simulador oficial).
   // Fora da NF-e e da NFC-e o regime regular não admite o IS: a base vai sem ele.
   function baseRegular(el) {
     if (el._base) {
       var t = somarBases(el._base.fam, el._base.v);
       return ((el._base.fam === 'nfse' ? t.RBSN : t.R) / 100).toFixed(2);
     }
-    var b = Math.round(Number(paraDecimal(el.querySelector('.baseCalculo').value) || 0) * 100);
+    var b = Math.round(Number(paraDecimal(el.querySelector(campoBaseDoRegular(el)).value) || 0) * 100);
     var is = ehNfse() || !isNoRegular() ? 0 : Math.round(Number(paraDecimal(el.querySelector('.valorIS').value) || 0) * 100);
     return ((b + is) / 100).toFixed(2);
+  }
+  // Campo da base do regime regular no item: só com a comparação ligada (é quando o regime regular é calculado).
+  // Em branco, vale a receita bruta; com a base detalhada, vem do detalhamento e fica travado.
+  function campoBaseDoRegular(el) {
+    return !el.querySelector('.campoBaseRegular').hidden && el.querySelector('.baseRegular').value.trim()
+      ? '.baseRegular' : '.baseCalculo';
+  }
+  function ajustarCampoRegular(el) {
+    var mostra = comparando();
+    el.querySelector('.campoBaseRegular').hidden = !mostra;
+    el.querySelector('.grid').classList.toggle('comRegular', mostra && !ehNfse());
+    atualizarHintRegular(el);
+  }
+  function atualizarHintRegular(el) {
+    var inp = el.querySelector('.baseRegular'), hint = el.querySelector('.hintBaseRegular');
+    if (el._base) {
+      hint.textContent = el._base.fam === 'nfe' ? 'Do detalhamento (já inclui o IS).' : 'Do detalhamento.';
+      return;
+    }
+    var rec = paraDecimal(el.querySelector('.baseCalculo').value);
+    inp.placeholder = rec ? valorBr(Math.round(Number(rec) * 100)) + ' (igual à receita)' : 'igual à receita';
+    hint.textContent = 'Em branco, vale a receita bruta.' +
+      (ehNfse() || !isNoRegular() ? '' : ' Sem o IS: na NF-e/NFC-e ele é somado à base.');
   }
   function montarRequisicaoRegular() {
     var a = aliquotasRegular();
@@ -1344,7 +1374,8 @@
     el.querySelector('.detalhar').addEventListener('click', function () { abrirDetalhe(el); });
     el.querySelector('.alternarIS').addEventListener('click', function () { ligarIS(el, !calculaIS(el)); });
     el.querySelector('.campoIS').addEventListener('input', function () { recalcularIS(el); });
-    el.querySelector('.baseCalculo').addEventListener('input', function () { recalcularIS(el); });
+    el.querySelector('.baseCalculo').addEventListener('input', function () { atualizarHintRegular(el); recalcularIS(el); });
+    el.querySelector('.baseRegular').addEventListener('input', function () { recalcularIS(el); });
     el.querySelector('.ncm').addEventListener('input', function () { consultarNcmIS(el); });
     itensEl.appendChild(el);
     ajustarDocumento();
@@ -1407,16 +1438,21 @@
     var base = el.querySelector('.baseCalculo'), is = el.querySelector('.valorIS');
     var info = el.querySelector('.baseComposicao');
     base.readOnly = !!d;
+    var br = el.querySelector('.baseRegular');
+    if (br.readOnly && !d) br.value = '';  // saiu do detalhamento: a base regular volta a ser digitada
+    br.readOnly = !!d;
+    atualizarHintRegular(el);
     is.readOnly = !!d || calculaIS(el);  // com o cálculo do IS ligado, o valor vem do bloco do IS
     el.querySelector('.detalhar').hidden = !detalha;
     el.querySelector('.detalhar').textContent = d ? 'Ver ou alterar o detalhamento' : 'Detalhar base de cálculo';
     if (!d) { info.hidden = true; return; }
     var t = somarBases(d.fam, d.v);
     base.value = deCentavos(t.RBSN);
+    br.value = deCentavos(d.fam === 'nfe' ? t.R : t.RBSN);
     if (d.fam === 'nfe') is.value = d.v.vIS ? deCentavos(d.v.vIS) : '';
     info.textContent = 'Base detalhada ativa (derivada do detalhamento, não editável): receita bruta ' +
       composicaoRbsn(d.fam, d.v) + (d.fam === 'nfe'
-        ? ' · base regular ' + valorBr(t.R) + ' e base do IS ' + valorBr(t.IS) + ' (informativas)' : '');
+        ? ' · base regular ' + valorBr(t.R) + ' e base do IS ' + valorBr(t.IS) : '');
     info.hidden = false;
   }
   // ---- Imposto Seletivo calculado no item. Mesma conta da API do regime regular (CalculoImpostoSeletivoService):
@@ -1458,10 +1494,10 @@
     return q;
   }
   function calculaIS(el) { return !!el._calcIS; }
-  // Base do IS sugerida: a do detalhamento (NF-e/NFC-e) ou a base do item, que já é sem o IS.
+  // Base do IS sugerida: a do detalhamento (NF-e/NFC-e) ou a base regular do item (em branco, a receita), sem o IS.
   function baseISPadrao(el) {
     if (el._base && el._base.fam === 'nfe') return BigInt(somarBases('nfe', el._base.v).IS);
-    var b = escala(el.querySelector('.baseCalculo').value, 2);
+    var b = escala(el.querySelector(campoBaseDoRegular(el)).value, 2);
     return typeof b === 'bigint' ? b : 0n;
   }
   // Lê o bloco: { vBC, pIS, adRem, q, u, vIS (centavos), erros }.
@@ -1493,7 +1529,8 @@
     var r = lerIS(el);
     var conta = el.querySelector('.contaIS');
     el.querySelector('.hintBaseIS').textContent = r.vBCInformada ? 'Informada.'
-      : 'Em branco: ' + (el._base && el._base.fam === 'nfe' ? 'a base do IS do detalhamento' : 'a base do item') +
+      : 'Em branco: ' + (el._base && el._base.fam === 'nfe' ? 'a base do IS do detalhamento'
+        : campoBaseDoRegular(el) === '.baseRegular' ? 'a base do regime regular' : 'a receita bruta') +
         ' (' + valorBr(Number(r.vBC)) + ').';
     el.querySelector('.baseIS').placeholder = valorBr(Number(r.vBC));
     var is = el.querySelector('.valorIS');
