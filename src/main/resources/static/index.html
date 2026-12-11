@@ -182,6 +182,9 @@
   .item-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
   .item-head strong { font: 800 16px/1.2 var(--fonte); color: var(--verde-800); }
   .item .grid { grid-template-columns: 2fr 2fr 1fr 1fr; }
+  .campoIdent { max-width: 520px; margin-bottom: 16px; }
+  .ident-res { color: var(--tinta-600); }
+  .sem-ident { color: var(--tinta-600); font-style: italic; }
   .item .grid.comRegular { grid-template-columns: 2fr 2fr 1fr 1fr 1fr; }
   @media (max-width: 900px) { .item .grid, .item .grid.comRegular { grid-template-columns: 1fr 1fr; } }
   @media (max-width: 520px) { .item .grid, .item .grid.comRegular { grid-template-columns: 1fr; } }
@@ -291,6 +294,7 @@
   .tabela-unica tr.sub th { text-align: right; }
   .tabela-unica .col-seta { width: 36px; padding-right: 0; }
   .tabela-unica .col-sit { text-align: left; white-space: normal; }
+  .tabela-unica .col-ident { text-align: left; white-space: normal; min-width: 140px; max-width: 260px; }
   .tabela-unica .col-sit .badge { margin: 1px 4px 1px 0; }
   button.seta { border: 0; background: none; padding: 2px 6px; font-size: 14px; line-height: 1; color: var(--tinta-600);
                 transition: transform .15s; }
@@ -526,6 +530,7 @@
               <th rowspan="2" class="col-seta"><button type="button" class="seta" id="abrirTodos" aria-expanded="false"
                 title="Abrir ou fechar todos os itens">&#9656;</button></th>
               <th rowspan="2">Item</th>
+              <th rowspan="2" class="col-ident">Identificador</th>
               <th colspan="2" class="grupo">Simples Nacional</th>
               <th colspan="2" class="grupo" id="grupoRegular">Regime regular</th>
               <th rowspan="2" class="col-sit">Situação</th>
@@ -590,6 +595,11 @@
     <div class="item-head">
       <strong class="item-titulo">Item 1</strong>
       <button type="button" class="link remover">Remover</button>
+    </div>
+    <div class="campoIdent">
+      <label>Identificador (opcional)</label>
+      <input class="ident" maxlength="60" autocomplete="off"
+             placeholder="Escreva um nome para identificar o item da operação">
     </div>
     <div class="grid">
       <div>
@@ -1391,13 +1401,21 @@
   }
 
   // ---------- itens ----------
+  // Identificador do item: só da tela (as APIs não têm o campo); aparece no título, no resultado e nos avisos.
+  function identDoItem(el) { return el.querySelector('.ident').value.trim(); }
+  function tituloItem(el, n) {
+    var id = identDoItem(el);
+    el.querySelector('.item-titulo').textContent = 'Item ' + n + (id ? ' · ' + id : '');
+  }
   function renumerar() {
     var itens = itensEl.querySelectorAll('.item');
     itens.forEach(function (el, i) {
-      el.querySelector('.item-titulo').textContent = 'Item ' + (i + 1);
+      tituloItem(el, i + 1);
       el.querySelector('.remover').hidden = itens.length === 1;
     });
   }
+  // "Item 2 (Caneta azul)" nos avisos, com o identificador guardado no último cálculo.
+  function rotuloItem(n) { return 'item ' + n + (identificadores[n] ? ' (' + identificadores[n] + ')' : ''); }
   function adicionarItem() {
     var el = $('tplItem').content.firstElementChild.cloneNode(true);
     el.querySelector('.cAtivSN').addEventListener('change', atualizarAnexos);
@@ -1405,6 +1423,9 @@
     var ct = el.querySelector('.cClassTrib');
     ligarComboClassTrib(ct);
     el.querySelector('.remover').addEventListener('click', function () { el.remove(); renumerar(); atualizarAnexos(); });
+    el.querySelector('.ident').addEventListener('input', function () {
+      tituloItem(el, [].indexOf.call(itensEl.querySelectorAll('.item'), el) + 1);
+    });
     el.querySelector('.tribISSQN').addEventListener('change', function () {
       el.querySelector('.campoRetIss').hidden = this.value !== '1';
     });
@@ -1822,6 +1843,7 @@
   }
   var origemAliquotas = {};
   var composicaoBase = {};
+  var identificadores = {};  // nObj -> identificador do item no último cálculo
   function textoOrigem(anexo, al) {
     if (!al || !al.pIBS) return '';
     return al.origem === 'empresa' ? 'Alíquotas informadas pela empresa (Anexo ' + anexo + ')'
@@ -1946,7 +1968,9 @@
       var c = o.tribCalc || {};
       var s = SITUACAO[o.estadoItem] || [o.estadoItem, 'b-warn'];
       var tx = textos(o);
-      html += '<tr><td>' + esc(o.nObj) + '</td><td><span class="badge ' + s[1] + '">' + esc(s[0]) + '</span>' +
+      html += '<tr><td>' + esc(o.nObj) +
+        (identificadores[o.nObj] ? ' <span class="ident-res">· ' + esc(identificadores[o.nObj]) + '</span>' : '') +
+        '</td><td><span class="badge ' + s[1] + '">' + esc(s[0]) + '</span>' +
         tx.hints.map(function (h) { return '<div class="hint">' + esc(h) + '</div>'; }).join('') +
         '</td>' +
         '<td>' + moeda(c.vRBSNitem) + '</td><td>' + moeda(c.vBC) + '</td>' +
@@ -2092,7 +2116,7 @@
       cartaoRegime(nomeLadoRegular(), cR, comparavel && d < 0, cR ? notaR : 'Sem resultado do regime regular.') +
       cartaoRegime('Simples Nacional', cS, comparavel && d > 0, notaS) + '</div>' + aviso +
       (divergeIS.length ? '<p class="msg warn">O Imposto Seletivo calculado pela API do regime regular difere do ' +
-        'calculado na tela no' + (divergeIS.length > 1 ? 's itens ' : ' item ') + esc(divergeIS.join(', ')) +
+        'calculado na tela (' + esc(divergeIS.map(rotuloItem).join(', ')) + ')' +
         ': confira as alíquotas, a quantidade e a base do IS.</p>' : '') +
       '<p class="hint">' + textoIS(temIS, calculado) + 'A alíquota da ' +
       'CBS ainda não foi fixada para ' + esc(anoOperacao() || 'a data') + ': o regime regular é uma simulação com ' +
@@ -2120,6 +2144,8 @@
 
       html += '<tr class="linha-item"><td class="col-seta"><button type="button" class="seta" aria-expanded="false" ' +
         'title="Ver o desdobramento do item">&#9656;</button></td><td>' + esc(o.nObj) + '</td>' +
+        '<td class="col-ident">' + (identificadores[o.nObj] ? esc(identificadores[o.nObj])
+          : '<span class="sem-ident">Sem descrição</span>') + '</td>' +
         cel(moeda(c.vRBSNitem)) + cel('<b>' + moeda(c.totalItem) + '</b>') +
         cel(R ? moeda(g.vBC) : '—') + cel('<b>' + (R && R.calc ? moeda(R.total / 100) : '—') + '</b>') +
         '<td class="col-sit">' + tag('SN') + '<span class="badge ' + sS[1] + '">' + esc(sS[0]) + '</span> ' +
@@ -2184,7 +2210,7 @@
         notasR = '<p class="hint">' + (regOk ? 'O regime regular não devolveu este item.'
           : 'Sem resultado do regime regular: veja a mensagem acima da tabela.') + '</p>';
       }
-      html += '<tr class="detalhe-item" hidden><td colspan="7">' + desdobra + '<div class="detalhe-notas">' +
+      html += '<tr class="detalhe-item" hidden><td colspan="8">' + desdobra + '<div class="detalhe-notas">' +
         '<div><h4>Simples Nacional</h4>' + notasS + '</div>' +
         '<div><h4>' + esc(nomeLadoRegular()) + '</h4>' + notasR + '</div></div></td></tr>';
     });
@@ -2339,7 +2365,9 @@
     }
     origemAliquotas = {};
     composicaoBase = {};
+    identificadores = {};
     itensEl.querySelectorAll('.item').forEach(function (el, i) {
+      if (identDoItem(el)) identificadores[i + 1] = identDoItem(el);
       if (el._base) composicaoBase[i + 1] = 'Receita bruta detalhada: ' + composicaoRbsn(el._base.fam, el._base.v);
     });
     var nfse = ehNfse();
@@ -2489,6 +2517,8 @@
     ct.value = it.cClassTrib;
     descreverClassTrib(ct);
     if (!it.cClassTrib) pend.push(rotulo + ': o XML não traz a classificação tributária (cClassTrib).');
+    el.querySelector('.ident').value = (it.descricao || '').trim().slice(0, 60);
+    tituloItem(el, n);
     if (it.ncm) el.querySelector('.ncm').value = it.ncm;
     if (it.nbs) el.querySelector('.nbs').value = it.nbs;
     el.querySelector('.baseCalculo').value = deCentavos(it.base);
