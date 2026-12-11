@@ -286,6 +286,36 @@
   .etiqueta-menor { display: inline-block; margin-left: 8px; padding: 0 8px; border-radius: var(--raio-botao);
                     background: var(--verde-700); color: #fff; font: 600 12px/20px var(--fonte); vertical-align: 1px; }
   h3.titulo-res { margin: 32px 0 12px; font: 800 16px/1.2 var(--fonte); color: var(--tinta-900); }
+  /* Tabela única da comparação: os dois regimes em grupos de colunas; a seta abre o desdobramento do item. */
+  .tabela-unica th.grupo { text-align: center; border-bottom: 1px solid var(--divisor); }
+  .tabela-unica tr.sub th { text-align: right; }
+  .tabela-unica .col-seta { width: 36px; padding-right: 0; }
+  .tabela-unica .col-sit { text-align: left; white-space: normal; }
+  .tabela-unica .col-sit .badge { margin: 1px 4px 1px 0; }
+  button.seta { border: 0; background: none; padding: 2px 6px; font-size: 14px; line-height: 1; color: var(--tinta-600);
+                transition: transform .15s; }
+  button.seta:hover, button.seta:active { background: none; color: var(--tinta-900); }
+  button.seta[aria-expanded="true"] { transform: rotate(90deg); }
+  .tabela-unica tr.linha-item td { border-bottom-color: var(--line); }
+  .tabela-unica tr.detalhe-item > td { text-align: left; white-space: normal; background: var(--canvas-soft);
+                                       padding: 12px 16px 16px; }
+  .desdobra { width: auto; min-width: 70%; font-size: 14px; background: var(--card); }
+  .desdobra th, .desdobra td { text-align: right; padding: 6px 12px; }
+  .desdobra th:first-child, .desdobra td:first-child { text-align: left; }
+  .desdobra th.grupo { text-align: center; }
+  .desdobra tr.total td { font-weight: 600; }
+  .tag { display: inline-block; min-width: 24px; margin-right: 6px; padding: 0 4px; border-radius: var(--raio-botao);
+         font: 700 10px/16px var(--fonte); text-align: center; vertical-align: 1px; }
+  .tag-sn { background: var(--verde-050); color: var(--verde-800); outline: 1px solid #c9dfc5; }
+  .tag-rr { background: var(--canvas-tint); color: var(--tinta-900); outline: 1px solid var(--line); }
+  .legenda .tag-rr { margin-left: 14px; }
+  .detalhe-notas { display: grid; gap: 8px 24px; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+                   margin-top: 12px; font-size: 13px; }
+  .detalhe-notas h4 { margin: 0 0 4px; font: 600 12px/20px var(--fonte); color: var(--tinta-600); }
+  .detalhe-notas .hint { margin: 0 0 2px; }
+  .detalhe-notas .det-motivo { color: var(--warn); margin: 2px 0; }
+  .detalhe-notas .det-erros { color: var(--err); }
+  .detalhe-notas .det-erros ul { margin: 2px 0; padding-left: 18px; }
   [hidden] { display: none !important; }
 </style>
 </head>
@@ -475,7 +505,7 @@
     <div id="comparacao" hidden></div>
     <h3 class="titulo-res" id="tituloSimples" hidden>Simples Nacional</h3>
     <div class="totais" id="totais"></div>
-    <div class="table-wrap">
+    <div class="table-wrap" id="tabelaSimples">
       <table>
         <thead>
           <tr>
@@ -486,20 +516,27 @@
         <tbody id="linhas"></tbody>
       </table>
     </div>
-    <div id="blocoResRegular" hidden>
-      <h3 class="titulo-res" id="tituloRegular">Regime regular</h3>
+    <div id="blocoUnico" hidden>
+      <h3 class="titulo-res">Itens</h3>
       <div class="msg err" id="erroRegular" hidden></div>
-      <div class="table-wrap" id="tabelaRegular">
-        <table>
+      <div class="table-wrap">
+        <table class="tabela-unica">
           <thead>
             <tr>
-              <th>Item</th><th>Situação</th><th>Base IBS/CBS</th><th>% CBS</th><th>CBS</th>
-              <th>% IBS UF</th><th>% IBS Mun.</th><th>IBS</th><th>IS</th><th>Total item</th>
+              <th rowspan="2" class="col-seta"><button type="button" class="seta" id="abrirTodos" aria-expanded="false"
+                title="Abrir ou fechar todos os itens">&#9656;</button></th>
+              <th rowspan="2">Item</th>
+              <th colspan="2" class="grupo">Simples Nacional</th>
+              <th colspan="2" class="grupo" id="grupoRegular">Regime regular</th>
+              <th rowspan="2" class="col-sit">Situação</th>
             </tr>
+            <tr class="sub"><th>Receita bruta</th><th>Tributos</th><th>Base IBS/CBS</th><th>Tributos</th></tr>
           </thead>
-          <tbody id="linhasRegular"></tbody>
+          <tbody id="linhasUnica"></tbody>
         </table>
       </div>
+      <p class="hint legenda"><span class="tag tag-sn">SN</span> Apurado pelo Simples Nacional
+        <span class="tag tag-rr">RR</span> Apurado pelo regime regular</p>
     </div>
   </section>
 
@@ -1864,11 +1901,31 @@
     ISENCAO_MUNICIPAL: 'Par sem redistribuição do ISS (isenção municipal)',
     ISS_RETIDO: 'Par sem redistribuição do ISS (ISS retido)'
   };
+  // Textos do Simples por item (tipo da receita, origem das alíquotas, par da NFS-e, composição da base, motivo e
+  // avisos): usados na tabela do Simples e no desdobramento da tabela única da comparação.
+  function textosSimples(res) {
+    // NFS-e: qual par de alíquotas a API escolheu e por quê, e os avisos da escolha.
+    var resolucao = {};
+    var avisosGerais = (res.resolucaoAliquotas && res.resolucaoAliquotas.avisos) || [];
+    ((res.resolucaoAliquotas && res.resolucaoAliquotas.itens) || []).forEach(function (r) { resolucao[r.numero] = r; });
+    return function (o) {
+      var c = o.tribCalc || {};
+      var r = resolucao[o.nObj] || {};
+      var par = c.pIBSSN != null && REGRA_PAR[r.regraAliquota];
+      return {
+        hints: [c.tpRBSNDescricao, c.pIBSSN != null && origemAliquotas[o.nObj], par, composicaoBase[o.nObj]]
+          .filter(Boolean),
+        motivo: o.motivoEstado && o.motivoEstado.descricao,
+        avisos: (r.avisos || []).concat(avisosGerais)
+      };
+    };
+  }
   function mostrarResultado(res, regular) {
     var comp = !!regular;
     $('comparacao').hidden = !comp;
     $('tituloSimples').hidden = !comp;
-    $('blocoResRegular').hidden = !comp;
+    $('blocoUnico').hidden = !comp;
+    $('tabelaSimples').hidden = comp;
     if (comp) mostrarComparacao(res, regular);
     var t = res.total || {};
     var tot = [
@@ -1883,31 +1940,23 @@
       return '<div class="tot' + (x[2] ? ' main' : '') + '"><span>' + x[0] + '</span><b>' + moeda(x[1]) + '</b></div>';
     }).join('');
 
-    // NFS-e: qual par de alíquotas a API escolheu e por quê, e os avisos da escolha.
-    var resolucao = {};
-    var avisosGerais = (res.resolucaoAliquotas && res.resolucaoAliquotas.avisos) || [];
-    ((res.resolucaoAliquotas && res.resolucaoAliquotas.itens) || []).forEach(function (r) { resolucao[r.numero] = r; });
-
+    var textos = textosSimples(res);
     var html = '';
     (res.objetos || []).forEach(function (o) {
       var c = o.tribCalc || {};
       var s = SITUACAO[o.estadoItem] || [o.estadoItem, 'b-warn'];
-      var r = resolucao[o.nObj] || {};
-      var par = c.pIBSSN != null && REGRA_PAR[r.regraAliquota];
+      var tx = textos(o);
       html += '<tr><td>' + esc(o.nObj) + '</td><td><span class="badge ' + s[1] + '">' + esc(s[0]) + '</span>' +
-        (c.tpRBSNDescricao ? '<div class="hint">' + esc(c.tpRBSNDescricao) + '</div>' : '') +
-        (c.pIBSSN != null && origemAliquotas[o.nObj] ? '<div class="hint">' + esc(origemAliquotas[o.nObj]) + '</div>' : '') +
-        (par ? '<div class="hint">' + esc(par) + '</div>' : '') +
-        (composicaoBase[o.nObj] ? '<div class="hint">' + esc(composicaoBase[o.nObj]) + '</div>' : '') +
+        tx.hints.map(function (h) { return '<div class="hint">' + esc(h) + '</div>'; }).join('') +
         '</td>' +
         '<td>' + moeda(c.vRBSNitem) + '</td><td>' + moeda(c.vBC) + '</td>' +
         '<td>' + perc(c.pIBSSN) + '</td><td>' + moeda(c.vIBSSN) + '</td>' +
         '<td>' + perc(c.pCBSSN) + '</td><td>' + moeda(c.vCBSSN) + '</td>' +
         '<td>' + moeda(c.IS && c.IS.valor) + '</td><td><b>' + moeda(c.totalItem) + '</b></td></tr>';
-      if (o.motivoEstado && o.motivoEstado.descricao) {
-        html += '<tr class="motivo-item"><td colspan="10">Motivo: ' + esc(o.motivoEstado.descricao) + '</td></tr>';
+      if (tx.motivo) {
+        html += '<tr class="motivo-item"><td colspan="10">Motivo: ' + esc(tx.motivo) + '</td></tr>';
       }
-      (r.avisos || []).concat(avisosGerais).forEach(function (a) {
+      tx.avisos.forEach(function (a) {
         html += '<tr class="motivo-item"><td colspan="10">Aviso: ' + esc(a) + '</td></tr>';
       });
       var mem = memoriaCalculo(c.memoriaCalculo);
@@ -1992,15 +2041,14 @@
     var incompletoS = (simples.objetos || []).some(function (o) { return o.estadoItem !== 'CALCULADO'; });
     var cR = null, incompletoR = true;
 
-    $('tituloRegular').textContent = nomeLadoRegular();
+    var porItem = {};  // lado regular de cada item, para a tabela única
+    $('grupoRegular').textContent = nomeLadoRegular();
     $('erroRegular').hidden = true;
-    $('tabelaRegular').hidden = !regular.ok;
     if (!regular.ok) {
       $('erroRegular').innerHTML = '<b>' + esc(corpo.title || (regular.status ? 'Erro ' + regular.status
         : 'Não foi possível falar com o servidor.')) + '</b>' + (corpo.detail ? ' ' + esc(corpo.detail) : '') +
         (corpo.errors ? listaErros(corpo.errors) : '');
       $('erroRegular').hidden = false;
-      $('linhasRegular').innerHTML = '';
     } else {
       var objetos = corpo.objetos || [];
       incompletoR = !objetos.length || !objetos.every(regularCalculado);
@@ -2009,14 +2057,8 @@
       var cbs = centavosDe((tot.gCBS || {}).vCBS) + centavosDe(mono.vCBSMono);
       var ibs = centavosDe((tot.gIBS || {}).vIBS) + centavosDe(mono.vIBSMono);
       var isTotal = 0, baseTotal = 0, isNaBase = 0;
-      var html = '';
       objetos.forEach(function (o) {
-        var ibscbs = (o.tribCalc || {}).IBSCBS || {};
-        var g = ibscbs.gIBSCBS || {};
-        var uf = g.gIBSUF || {}, mu = g.gIBSMun || {}, cb = g.gCBS || {};
-        var s = SITUACAO_REGULAR[o.estadoItem] || [o.estadoItem, 'b-warn'];
-        var red = [cb, uf, mu].map(function (x) { return x.gRed ? num(x.gRed.pRedAliq) : 0; })
-          .filter(function (x) { return x > 0; })[0];
+        var g = ((o.tribCalc || {}).IBSCBS || {}).gIBSCBS || {};
         var calc = regularCalculado(o);
         var isObj = (o.tribCalc || {}).IS;
         var isI = isObj ? centavosDe(isObj.vIS) : (isItem[o.nObj] || 0);
@@ -2024,29 +2066,13 @@
         baseTotal += centavosDe(g.vBC);
         if (!nfse && isNoRegular()) isNaBase += isI;  // na NF-e/NFC-e o IS integra a base do IBS e da CBS
         if (isObj && calculado[o.nObj] && isI !== isTela[o.nObj]) divergeIS.push(o.nObj);
-        var totalItem = calc ? centavosDe(cb.vCBS) + centavosDe(g.vIBS) + isI : null;
-        html += '<tr><td>' + esc(o.nObj) + '</td><td><span class="badge ' + s[1] + '">' + esc(s[0]) + '</span>' +
-          (ibscbs.CST ? '<div class="hint">CST ' + esc(ibscbs.CST) + '</div>' : '') +
-          (red ? '<div class="hint">Redução de alíquota de ' + perc(red) + '</div>' : '') +
-          (g.gTribCompraGov ? '<div class="hint">Compra governamental: alíquotas efetivas do ente</div>' : '') + '</td>' +
-          '<td>' + moeda(g.vBC) + '</td><td>' + perc(aliqEfetiva(cb, 'pCBS')) + '</td><td>' + moeda(cb.vCBS) + '</td>' +
-          '<td>' + perc(aliqEfetiva(uf, 'pIBSUF')) + '</td><td>' + perc(aliqEfetiva(mu, 'pIBSMun')) + '</td>' +
-          '<td>' + moeda(g.vIBS) + '</td>' +
-          '<td>' + (calc ? moeda(isI / 100) : '—') + '</td><td><b>' + (calc ? moeda(totalItem / 100) : '—') + '</b></td></tr>';
-        var mem = memoriaRegular(ibscbs.memoriaCalculo, isObj && isObj.memoriaCalculo);
-        if (mem) html += '<tr class="memoria-item"><td colspan="10">' + mem + '</td></tr>';
-        if (o.erros && o.erros.length) {
-          // REG-013/REG-035: NCM sujeita ao IS sem o grupo ou sem alíquota (modo "informar o valor").
-          var dicaIS = o.erros.some(function (e) { return e.code === 'REG-013' || e.code === 'REG-035'; })
-            ? '<p>Use "Calcular o IS" no item e informe as alíquotas: o regime regular precisa delas para ' +
-              'calcular o Imposto Seletivo desta NCM.</p>' : '';
-          html += '<tr class="erros-item"><td colspan="10">' + listaErros(o.erros) + dicaIS + '</td></tr>';
-        }
+        porItem[o.nObj] = { o: o, calc: calc, isI: isI,
+                            total: calc ? centavosDe((g.gCBS || {}).vCBS) + centavosDe(g.vIBS) + isI : null };
       });
-      $('linhasRegular').innerHTML = html;
       cR = { cbs: cbs, ibs: ibs, is: isTotal, total: cbs + ibs + isTotal, base: baseTotal, isNaBase: isNaBase,
              rbsn: $('enquadramento').value === 'sn' ? cS.rbsn : null };
     }
+    tabelaUnica(simples, porItem, regular.ok);
 
     var a = aliquotasRegular();
     var comparavel = cR && !incompletoR && !incompletoS;
@@ -2072,6 +2098,117 @@
       'CBS ainda não foi fixada para ' + esc(anoOperacao() || 'a data') + ': o regime regular é uma simulação com ' +
       'a alíquota informada.</p>';
   }
+  // Tabela única da comparação, como no simulador oficial: por item, receita e tributos do Simples ao lado da base e
+  // dos tributos do regime regular; a seta abre o desdobramento por tributo (SN: apurado pelo Simples; RR: pelo
+  // regime regular), com os textos e as memórias de cálculo dos dois lados.
+  function tabelaUnica(simples, porItem, regOk) {
+    var textos = textosSimples(simples);
+    var foraSub = $('sublimite').checked;  // acima do sublimite o IBS sai do Simples
+    var tag = function (t) { return '<span class="tag tag-' + t.toLowerCase() + '">' + t + '</span>'; };
+    var cel = function (v) { return '<td>' + v + '</td>'; };
+    var html = '';
+    (simples.objetos || []).forEach(function (o) {
+      var c = o.tribCalc || {};
+      var sS = SITUACAO[o.estadoItem] || [o.estadoItem, 'b-warn'];
+      var R = porItem[o.nObj];
+      var oR = R ? R.o : {};
+      var ibscbs = (oR.tribCalc || {}).IBSCBS || {};
+      var g = ibscbs.gIBSCBS || {};
+      var cb = g.gCBS || {}, uf = g.gIBSUF || {}, mu = g.gIBSMun || {};
+      var sR = R ? SITUACAO_REGULAR[oR.estadoItem] || [oR.estadoItem, 'b-warn'] : ['Sem resultado', 'b-err'];
+      var isS = c.IS && c.IS.valor;
+
+      html += '<tr class="linha-item"><td class="col-seta"><button type="button" class="seta" aria-expanded="false" ' +
+        'title="Ver o desdobramento do item">&#9656;</button></td><td>' + esc(o.nObj) + '</td>' +
+        cel(moeda(c.vRBSNitem)) + cel('<b>' + moeda(c.totalItem) + '</b>') +
+        cel(R ? moeda(g.vBC) : '—') + cel('<b>' + (R && R.calc ? moeda(R.total / 100) : '—') + '</b>') +
+        '<td class="col-sit">' + tag('SN') + '<span class="badge ' + sS[1] + '">' + esc(sS[0]) + '</span> ' +
+        tag('RR') + '<span class="badge ' + sR[1] + '">' + esc(sR[0]) + '</span></td></tr>';
+
+      // Desdobramento: Redutor e alíquota efetiva só quando o regime regular aplica redução ou compra governamental.
+      var comRed = [cb, uf, mu].some(function (x) { return x.gRed; });
+      var red = function (x) { return x.gRed ? perc(x.gRed.pRedAliq) : '—'; };
+      var efet = function (x) { return x.gRed ? perc(x.gRed.pAliqEfet) : '—'; };
+      var soma = function (a, b) { return a == null && b == null ? null : num(a) + num(b); };
+      var ibsSN = c.pIBSSN == null && foraSub && o.estadoItem === 'CALCULADO'
+        ? [tag('RR') + 'fora do Simples', '—'] : [tag('SN') + perc(c.pIBSSN), moeda(c.vIBSSN)];
+      var linhasTrib = [
+        ['CBS', [tag('SN') + perc(c.pCBSSN), moeda(c.vCBSSN)],
+          [perc(cb.pCBS), red(cb), efet(cb), moeda(cb.vCBS)]],
+        ['IBS Estadual', [tag('SN') + '—', '—'], [perc(uf.pIBSUF), red(uf), efet(uf), moeda(uf.vIBSUF)]],
+        ['IBS Municipal', [tag('SN') + '—', '—'], [perc(mu.pIBSMun), red(mu), efet(mu), moeda(mu.vIBSMun)]],
+        ['IBS Total', ibsSN,
+          [perc(soma(uf.pIBSUF, mu.pIBSMun)), uf.gRed ? red(uf) : red(mu),
+           uf.gRed || mu.gRed ? perc(soma(aliqEfetiva(uf, 'pIBSUF'), aliqEfetiva(mu, 'pIBSMun'))) : '—', moeda(g.vIBS)]]
+      ];
+      if (Number(isS) || (R && R.isI)) {
+        linhasTrib.push(['Imposto Seletivo', [tag('SN') + '—', moeda(isS)],
+          ['—', '—', '—', R && R.isI ? moeda(R.isI / 100) : '—']]);
+      }
+      var corpoDes = linhasTrib.map(function (l) {
+        var r = R ? l[2] : ['—', '—', '—', '—'];
+        return '<tr><td>' + l[0] + '</td>' + cel(l[1][0]) + cel(l[1][1]) + cel(tag('RR') + r[0]) +
+          (comRed ? cel(r[1]) + cel(r[2]) : '') + cel(r[3]) + '</tr>';
+      }).join('') + '<tr class="total"><td>Total do item</td><td></td>' + cel(moeda(c.totalItem)) + '<td></td>' +
+        (comRed ? '<td></td><td></td>' : '') + cel(R && R.calc ? moeda(R.total / 100) : '—') + '</tr>';
+      var desdobra = '<table class="desdobra"><thead><tr><th rowspan="2">Tributo</th>' +
+        '<th colspan="2" class="grupo">Simples Nacional</th><th colspan="' + (comRed ? 4 : 2) + '" class="grupo">' +
+        esc(nomeLadoRegular()) + '</th></tr><tr><th>Alíq. efetiva</th><th>Valor</th><th>Alíquota</th>' +
+        (comRed ? '<th>Redutor</th><th>Alíq. efetiva</th>' : '') + '<th>Valor</th></tr></thead><tbody>' +
+        corpoDes + '</tbody></table>';
+
+      // Textos, memórias e erros de cada lado.
+      var tx = textos(o);
+      var notasS = tx.hints.map(function (h) { return '<p class="hint">' + esc(h) + '</p>'; }).join('') +
+        (tx.motivo ? '<p class="det-motivo">Motivo: ' + esc(tx.motivo) + '</p>' : '') +
+        tx.avisos.map(function (a) { return '<p class="det-motivo">Aviso: ' + esc(a) + '</p>'; }).join('') +
+        '<div class="memoria-item">' + memoriaCalculo(c.memoriaCalculo) + '</div>' +
+        (o.erros && o.erros.length ? '<div class="det-erros">' + listaErros(o.erros) + '</div>' : '');
+      var notasR = '';
+      if (R) {
+        var pRed = [cb, uf, mu].map(function (x) { return x.gRed ? num(x.gRed.pRedAliq) : 0; })
+          .filter(function (x) { return x > 0; })[0];
+        var isObj = (oR.tribCalc || {}).IS;
+        notasR = (ibscbs.CST ? '<p class="hint">CST ' + esc(ibscbs.CST) + '</p>' : '') +
+          (pRed ? '<p class="hint">Redução de alíquota de ' + perc(pRed) + '</p>' : '') +
+          (g.gTribCompraGov ? '<p class="hint">Compra governamental: alíquotas efetivas do ente</p>' : '') +
+          '<div class="memoria-item">' + memoriaRegular(ibscbs.memoriaCalculo, isObj && isObj.memoriaCalculo) + '</div>';
+        if (oR.erros && oR.erros.length) {
+          // REG-013/REG-035: NCM sujeita ao IS sem o grupo ou sem alíquota (modo "informar o valor").
+          var dicaIS = oR.erros.some(function (e) { return e.code === 'REG-013' || e.code === 'REG-035'; })
+            ? '<p>Use "Calcular o IS" no item e informe as alíquotas: o regime regular precisa delas para ' +
+              'calcular o Imposto Seletivo desta NCM.</p>' : '';
+          notasR += '<div class="det-erros">' + listaErros(oR.erros) + dicaIS + '</div>';
+        }
+      } else {
+        notasR = '<p class="hint">' + (regOk ? 'O regime regular não devolveu este item.'
+          : 'Sem resultado do regime regular: veja a mensagem acima da tabela.') + '</p>';
+      }
+      html += '<tr class="detalhe-item" hidden><td colspan="7">' + desdobra + '<div class="detalhe-notas">' +
+        '<div><h4>Simples Nacional</h4>' + notasS + '</div>' +
+        '<div><h4>' + esc(nomeLadoRegular()) + '</h4>' + notasR + '</div></div></td></tr>';
+    });
+    $('linhasUnica').innerHTML = html;
+    $('abrirTodos').setAttribute('aria-expanded', 'false');
+  }
+  function abrirDetalhe(btn, abrir) {
+    btn.setAttribute('aria-expanded', String(abrir));
+    btn.closest('tr').nextElementSibling.hidden = !abrir;
+  }
+  $('linhasUnica').addEventListener('click', function (ev) {
+    var btn = ev.target.closest('button.seta');
+    if (!btn) return;
+    abrirDetalhe(btn, btn.getAttribute('aria-expanded') !== 'true');
+    var setas = [].slice.call($('linhasUnica').querySelectorAll('button.seta'));
+    $('abrirTodos').setAttribute('aria-expanded', String(setas.every(function (b) {
+      return b.getAttribute('aria-expanded') === 'true';
+    })));
+  });
+  $('abrirTodos').addEventListener('click', function () {
+    var abrir = this.getAttribute('aria-expanded') !== 'true';
+    this.setAttribute('aria-expanded', String(abrir));
+    $('linhasUnica').querySelectorAll('button.seta').forEach(function (b) { abrirDetalhe(b, abrir); });
+  });
   function textoIS(temIS, calculado) {
     if (!temIS) return '';
     if (!isNoRegular()) return 'No regime regular o Imposto Seletivo só se aplica à NF-e e à NFC-e: o lado regular ' +
