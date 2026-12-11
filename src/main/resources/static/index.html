@@ -59,6 +59,13 @@
           padding: 24px; margin-top: 32px; }
   .card h2 { margin: 0 0 18px; font: 800 20px/1.2 var(--fonte); color: var(--tinta-900); }
   .grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+  .local-op { border: 1px solid var(--divisor); border-radius: var(--raio-cartao); padding: 12px 16px;
+              background: var(--canvas-soft); }
+  @media (min-width: 560px) { .local-op { grid-column: span 2; } }
+  .local-titulo { font-weight: 600; margin-bottom: 8px; }
+  .local-titulo .hint { display: inline; margin: 0; }
+  .local-campos { display: grid; gap: 12px; grid-template-columns: minmax(96px, 1fr) minmax(0, 3fr); }
+  .local-op .hint { margin-bottom: 0; }
 
   /* Campos */
   label { display: block; font: 500 14px/1.2 var(--fonte); color: var(--tinta-900); margin-bottom: 6px; }
@@ -359,6 +366,22 @@
           <input type="date" id="data" value="2027-01-01" required>
           <div class="hint">Cálculo disponível a partir de 01/01/2027.</div>
         </div>
+        <!-- Local da operação: sempre à vista, como no simulador oficial. Só o regime regular o usa (comparação). -->
+        <div class="local-op">
+          <div class="local-titulo">Local da operação <span class="hint">(art. 11 da LC 214/2025)</span></div>
+          <div class="local-campos">
+            <div>
+              <label for="uf">UF</label>
+              <select id="uf"><option value="">Carregando...</option></select>
+            </div>
+            <div>
+              <label for="municipio">Município</label>
+              <select id="municipio" disabled><option value="">Escolha a UF</option></select>
+            </div>
+          </div>
+          <div class="hint">Usado no cálculo do regime regular (comparação); o Simples não depende dele.</div>
+          <div class="hint" id="avisoUfs" hidden></div>
+        </div>
         <div>
           <label for="tpDoc">Documento fiscal</label>
           <select id="tpDoc">
@@ -417,19 +440,11 @@
         </div>
       </div>
       <div id="camposDoc" class="campos-doc" hidden></div>
-      <!-- Comparar com outro regime: o que só o regime regular usa (local da operação e alíquotas nominais). -->
+      <!-- Comparar com outro regime: as alíquotas nominais do regime regular (o local fica em "Dados da operação"). -->
       <details id="blocoRegular" class="anexos" hidden>
         <summary>Regime regular (comparação) <span id="resumoRegular" class="hint"></span></summary>
         <div class="anexos-corpo">
           <div class="regular-topo">
-            <div>
-              <label for="uf">UF do local da operação</label>
-              <select id="uf"><option value="">Carregando...</option></select>
-            </div>
-            <div>
-              <label for="municipio">Município</label>
-              <select id="municipio" disabled><option value="">Escolha a UF</option></select>
-            </div>
             <div>
               <label for="aliqCbs">CBS (%)</label>
               <input id="aliqCbs" inputmode="decimal" maxlength="12" placeholder="a informar">
@@ -1060,25 +1075,37 @@
 
   // ---------- regime regular (comparação) ----------
   // UFs e municípios vêm da API do regime regular da Receita, pelo repasse desta aplicação.
+  // A lista de UFs carrega ao abrir a página (o local fica sempre à vista). Sem a API do regime regular, só uma
+  // dica no quadro do local: o Simples não depende dele; a mensagem de erro aparece no bloco da comparação.
   var ufsCarregadas = null;
-  function prepararRegular() {
+  var siglaDoCodigoUf = {};  // código IBGE da UF (2 dígitos) -> sigla, para o local vindo do XML
+  function carregarUfs() {
     if (!ufsCarregadas) {
       ufsCarregadas = getJSON(API + 'regime-regular/ufs').then(function (lista) {
         var atual = $('uf').value;
         $('uf').innerHTML = '<option value="">Selecione...</option>' + lista.map(function (u) {
-          return '<option value="' + esc(u.sigla) + '">' + esc(u.sigla + ' - ' + u.nome) + '</option>';
+          siglaDoCodigoUf[String(u.codigo)] = u.sigla;
+          return '<option value="' + esc(u.sigla) + '" title="' + esc(u.nome) + '">' + esc(u.sigla) + '</option>';
         }).join('');
         if (atual) $('uf').value = atual;
         $('erroUfs').hidden = true;
+        $('avisoUfs').hidden = true;
         atualizarResumoRegular();
-      }).catch(function () {
+      });
+      ufsCarregadas.catch(function () {
         ufsCarregadas = null;
         $('uf').innerHTML = '<option value="">(indisponível)</option>';
+        $('avisoUfs').textContent = 'Lista de UFs indisponível: a API do regime regular não respondeu.';
+        $('avisoUfs').hidden = false;
         $('erroUfs').innerHTML = '<b>Não foi possível carregar as UFs.</b> A API do regime regular não respondeu: ' +
           'verifique se ela está em execução.';
         $('erroUfs').hidden = false;
       });
     }
+    return ufsCarregadas;
+  }
+  function prepararRegular() {
+    carregarUfs().catch(function () {});  // a falha já aparece no quadro do local e no bloco da comparação
     preencherIbsTransicao();
     atualizarResumoRegular();
   }
@@ -1087,8 +1114,8 @@
     sel.disabled = true;
     sel.innerHTML = '<option value="">' + (uf ? 'Carregando...' : 'Escolha a UF') + '</option>';
     atualizarResumoRegular();
-    if (!uf) return;
-    getJSON(API + 'regime-regular/ufs/municipios?siglaUf=' + encodeURIComponent(uf)).then(function (lista) {
+    if (!uf) return Promise.resolve();
+    return getJSON(API + 'regime-regular/ufs/municipios?siglaUf=' + encodeURIComponent(uf)).then(function (lista) {
       if ($('uf').value !== uf) return;
       sel.innerHTML = '<option value="">Selecione...</option>' + lista.map(function (m) {
         return '<option value="' + esc(m.codigo) + '">' + esc(m.nome) + '</option>';
@@ -1136,7 +1163,7 @@
     $('resumoRegular').textContent = '— ' + (falta.length ? 'falta informar: ' + falta.join(', ')
       : $('uf').value + ' · ' + (mun ? mun.textContent : '') + ' · CBS ' + comVirgula(a.cbs) + '% · IBS ' +
         comVirgula(a.ibsEstadual) + '% + ' + comVirgula(a.ibsMunicipal) + '%');
-    if (falta.length) $('blocoRegular').open = true;
+    if (falta.some(function (f) { return f.indexOf('alíquota') === 0; })) $('blocoRegular').open = true;
   }
   // Base do regime regular: com a base detalhada, a base Regular da janela (na NFS-e, a mesma da RBSN); sem
   // ela, a base regular digitada (em branco, a receita bruta) mais o IS informado, que integra a base do IBS e da CBS (como no simulador oficial).
@@ -2346,10 +2373,14 @@
     if (comp) {
       var faltaRegular = faltasRegular();
       if (faltaRegular.length) {
-        erro.innerHTML = '<b>Para comparar com o regime regular, informe:</b> ' + esc(faltaRegular.join(', ')) +
-          ' (bloco "Regime regular").';
+        var faltaLocal = faltaRegular.filter(function (f) { return f === 'UF' || f === 'município'; });
+        var faltaAliq = faltaRegular.filter(function (f) { return faltaLocal.indexOf(f) < 0; });
+        erro.innerHTML = '<b>Para comparar com o regime regular, informe:</b> ' + [
+          faltaLocal.length ? esc(faltaLocal.join(' e ')) + ' (quadro "Local da operação")' : '',
+          faltaAliq.length ? esc(faltaAliq.join(', ')) + ' (bloco "Regime regular")' : ''
+        ].filter(Boolean).join('; ') + '.';
         erro.hidden = false;
-        $('blocoRegular').open = true;
+        if (faltaAliq.length) $('blocoRegular').open = true;
         return;
       }
     }
@@ -2417,6 +2448,7 @@
       tipo: 'nfe', tpDoc: txt(ide, ['mod']), data: txt(ide, ['dhEmi', 'dEmi']).slice(0, 10),
       // tpRegimeIBSCBS é procurado em toda a infNFe: o que importa é se a nota o traz.
       crt: txt(emit, ['CRT']), tpRegimeIBSCBS: txt(inf, ['tpRegimeIBSCBS']), tpEnteGov: txt(ide, ['tpEnteGov']),
+      cMun: txt(ide, ['cMunFG']),  // município do fato gerador
       numero: txt(ide, ['nNF']), emitente: txt(emit, ['xNome']), itens: []
     };
     Array.prototype.forEach.call(nos(inf, 'det'), function (det) {
@@ -2455,6 +2487,7 @@
       tipo: 'nfse', tpDoc: '91', data: txt(inf, ['dCompet']) || txt(inf, ['dhEmi']).slice(0, 10),
       opSimpNac: txt(inf, ['opSimpNac']), regApTribSN: txt(inf, ['regApTribSN']),
       regApIBSCBSSN: txt(inf, ['regApIBSCBSSN']), tpEnteGov: txt(inf, ['tpEnteGov']),
+      cMun: txt(doc, ['cLocIncid']) || txt(inf, ['cLocPrestacao']),  // local de incidência ou da prestação
       numero: txt(doc, ['nNFSe']) || txt(inf, ['nDPS']),
       emitente: txt(nos(inf, 'prest')[0], ['xNome']) || txt(nos(doc, 'emit')[0], ['xNome']), itens: []
     };
@@ -2618,7 +2651,7 @@
     itensEl.innerHTML = '';
     $('fatorR').value = '';  // o fator "r" não vem no XML
     ajustarDocumento();
-    return Promise.all([carregarAtividades(), carregarClassTribs()]).then(function () {
+    return Promise.all([carregarAtividades(), carregarClassTribs(), aplicarLocalXml(d.cMun, pend)]).then(function () {
       var coleta = [];
       d.itens.forEach(function (it, i) {
         adicionarItem();
@@ -2633,6 +2666,23 @@
       info.innerHTML = '<p><b>' + esc(titulo) + '</b>' + (pend.length ? ' Revise antes de calcular:' : ' Confira os dados e calcule.') +
         '</p>' + (pend.length ? '<ul>' + pend.map(function (p) { return '<li>' + esc(p) + '</li>'; }).join('') + '</ul>' : '');
       info.hidden = false;
+    });
+  }
+  // Local da operação do XML (código IBGE do município, 7 dígitos): a UF sai dos 2 primeiros dígitos.
+  function aplicarLocalXml(cMun, pend) {
+    if (!/^\d{7}$/.test(cMun || '')) return Promise.resolve();
+    return carregarUfs().then(function () {
+      var sigla = siglaDoCodigoUf[cMun.slice(0, 2)];
+      if (!sigla) { pend.push('O município ' + cMun + ' do XML não corresponde a uma UF da lista: informe o local da operação.'); return; }
+      $('uf').value = sigla;
+      return carregarMunicipios().then(function () {
+        if (!escolherOpcao($('municipio'), cMun)) {
+          pend.push('O município ' + cMun + ' do XML não está na lista de ' + sigla + ': informe o município.');
+        }
+        atualizarResumoRegular();
+      });
+    }, function () {
+      pend.push('O local da operação do XML (município ' + cMun + ') não foi preenchido: a lista de UFs está indisponível.');
     });
   }
   function importarArquivo(arquivo) {
@@ -2740,6 +2790,7 @@
   adicionarItem();
   carregarAtividades();
   carregarClassTribs();
+  carregarUfs().catch(function () {});
   getJSON('versao').then(function (v) {
     $('versao').textContent = 'Base de dados ' + v.versaoDb + ' (' + v.dataVersaoDb + ') · aplicação ' + v.versaoApp;
   }).catch(function () { $('versao').textContent = 'Versão da base indisponível'; });
