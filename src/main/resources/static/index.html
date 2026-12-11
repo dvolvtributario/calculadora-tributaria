@@ -1083,6 +1083,8 @@
     if (!ufsCarregadas) {
       ufsCarregadas = getJSON(API + 'regime-regular/ufs').then(function (lista) {
         var atual = $('uf').value;
+        // A API devolve as UFs pelo código IBGE; a lista mostra a sigla, então vai em ordem alfabética dela.
+        lista = lista.slice().sort(function (x, y) { return x.sigla.localeCompare(y.sigla); });
         $('uf').innerHTML = '<option value="">Selecione...</option>' + lista.map(function (u) {
           siglaDoCodigoUf[String(u.codigo)] = u.sigla;
           return '<option value="' + esc(u.sigla) + '" title="' + esc(u.nome) + '">' + esc(u.sigla) + '</option>';
